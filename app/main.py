@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from app.api.routes_chat import router as chat_router
 from app.api.routes_documents import router as documents_router
 from app.api.routes_health import router as health_router
+from app.api.routes_ui import router as ui_router
 from app.core.config import Settings, get_settings
 from app.orchestrator.chat_pipeline import ChatPipeline
 from app.services.cache import CacheService
@@ -113,6 +114,7 @@ def create_app(
     application.state.chat_pipeline = resolved_pipeline
     application.state.check_health_dependencies = check_health_dependencies
 
+    application.include_router(ui_router)
     application.include_router(health_router)
     application.include_router(documents_router)
     application.include_router(chat_router)
