@@ -43,8 +43,13 @@ services:
       - "q8_0"
       - "--parallel"
       - "2"
+      - "--cont-batching"
+      - "--slot-prompt-similarity"
+      - "0.1"
       - "--threads"
-      - "${LLAMA_THREADS:-4}"
+      - "${LLAMA_THREADS:-8}"
+      - "--threads-batch"
+      - "${LLAMA_THREADS_BATCH:-8}"
 
   redis:
     image: redis:7-alpine

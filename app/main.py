@@ -83,6 +83,16 @@ def create_app(
         application.state.cache_service = resolved_cache
         application.state.chat_pipeline = resolved_pipeline
         application.state.check_health_dependencies = check_health_dependencies
+        if (
+            app_settings.preload_embedding_model
+            and check_health_dependencies
+            and embedding_service is None
+            and hasattr(resolved_embedder, "warmup")
+        ):
+            try:
+                resolved_embedder.warmup()
+            except Exception as exc:  # pragma: no cover - graceful degradation
+                logging.getLogger(__name__).warning("Embedding warmup skipped: %s", exc)
         yield
         await resolved_cache.close()
 
