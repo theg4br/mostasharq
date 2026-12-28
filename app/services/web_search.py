@@ -1,0 +1,58 @@
+"""Free DuckDuckGo web search fallback for low-confidence public legal queries."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import List
+
+from duckduckgo_search import DDGS
+
+from app.core.schemas import Citation, SourceType
+
+logger = logging.getLogger(__name__)
+
+
+class WebSearchService:
+    """Async wrapper over duckduckgo-search with zero API key requirements."""
+
+    def __init__(self, max_results: int = 3) -> None:
+        self._max_results = max_results
+
+    @staticmethod
+    def _build_legal_query(query: str) -> str:
+        clean = query.strip()
+        if "مصر" in clean or "المصري" in clean or "egypt" in clean.lower():
+            return clean
+        return f"{clean} القانون المصري"
+
+    def _search_sync(self, query: str, max_results: int) -> List[Citation]:
+        search_query = self._build_legal_query(query)
+        citations: List[Citation] = []
+        with DDGS() as ddgs:
+            results = ddgs.text(search_query, region="eg-ar", max_results=max_results)
+            for item in results or []:
+                title = str(item.get("title") or "نتيجة بحث قانوني").strip()
+                body = str(item.get("body") or item.get("snippet") or "").strip()
+                href = str(item.get("href") or item.get("link") or "").strip()
+                if not body:
+                    continue
+                citations.append(
+                    Citation(
+                        source_type=SourceType.WEB_SEARCH,
+                        title=title,
+                        text=body,
+                        score=0.5,
+                        metadata={"source_url": href, "title": title},
+                    )
+                )
+        return citations
+
+    async def search(self, query: str, max_results: int | None = None) -> List[Citation]:
+        """Run DuckDuckGo text search off the event loop; returns [] on any network error."""
+        limit = max_results or self._max_results
+        try:
+            return await asyncio.to_thread(self._search_sync, query, limit)
+        except Exception as exc:
+            logger.warning("DuckDuckGo fallback search failed: %s", exc)
+            return []
