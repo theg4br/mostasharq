@@ -33,7 +33,7 @@ DEFAULT_USER_AGENT = (
     "polite educational legal RAG indexer)"
 )
 
-# Publicly accessible Egyptian legal source manifest (extendable via --sources)
+# Verified publicly accessible Egyptian legal sources on manshurat.org (extendable via --sources)
 DEFAULT_SOURCES: List[Dict[str, Any]] = [
     {
         "slug": "egypt_constitution_2014",
@@ -45,48 +45,39 @@ DEFAULT_SOURCES: List[Dict[str, Any]] = [
         },
     },
     {
-        "slug": "egypt_civil_code_131_1948",
-        "source_type": "statute",
-        "url": "https://manshurat.org/node/14677",
-        "metadata": {
-            "law_name": "القانون المدني المصري",
-            "law_number": "131 لسنة 1948",
-        },
-    },
-    {
-        "slug": "egypt_labor_law_12_2003",
-        "source_type": "statute",
-        "url": "https://manshurat.org/node/14681",
-        "metadata": {
-            "law_name": "قانون العمل المصري",
-            "law_number": "12 لسنة 2003",
-        },
-    },
-    {
         "slug": "egypt_penal_code_58_1937",
         "source_type": "statute",
-        "url": "https://manshurat.org/node/14676",
+        "url": "https://manshurat.org/node/14677",
         "metadata": {
             "law_name": "قانون العقوبات المصري",
             "law_number": "58 لسنة 1937",
         },
     },
     {
-        "slug": "egypt_personal_status_law",
+        "slug": "egypt_criminal_procedure_150_1950",
         "source_type": "statute",
-        "url": "https://manshurat.org/node/14684",
+        "url": "https://manshurat.org/node/14676",
         "metadata": {
-            "law_name": "قانون الأحوال الشخصية المصري",
-            "law_number": "25 لسنة 1929 وتعديلاته",
+            "law_name": "قانون الإجراءات الجنائية المصري",
+            "law_number": "150 لسنة 1950",
         },
     },
     {
-        "slug": "cassation_civil_principles",
-        "source_type": "public_case",
-        "url": "https://manshurat.org/taxonomy/term/109",
+        "slug": "egypt_civil_service_law_81_2016",
+        "source_type": "statute",
+        "url": "https://manshurat.org/node/14678",
         "metadata": {
-            "court_name": "محكمة النقض المصرية",
-            "topic": "مبادئ مدنية وتجارية",
+            "law_name": "قانون الخدمة المدنية المصري",
+            "law_number": "81 لسنة 2016",
+        },
+    },
+    {
+        "slug": "egypt_investment_law_72_2017",
+        "source_type": "statute",
+        "url": "https://manshurat.org/node/14680",
+        "metadata": {
+            "law_name": "قانون الاستثمار المصري",
+            "law_number": "72 لسنة 2017",
         },
     },
 ]
