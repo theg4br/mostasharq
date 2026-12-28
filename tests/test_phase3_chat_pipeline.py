@@ -113,6 +113,12 @@ def test_router_blocks_non_legal_queries_and_detects_dialects() -> None:
     assert colloquial.in_scope is True
     assert colloquial.mode == "egyptian_colloquial"
 
+    instapay_fraud = router.route(
+        "حولت فلوس لحد على انستاباي عشان أشتري حاجة أونلاين وعمل لي بلوك، إزاي أتصرف؟"
+    )
+    assert instapay_fraud.in_scope is True
+    assert instapay_fraud.mode == "egyptian_colloquial"
+
     formal = router.route("ما هو التكييف القانوني للفصل التعسفي طبقاً للمادة 122 من قانون العمل؟")
     assert formal.in_scope is True
     assert formal.mode == "legal_irac"
