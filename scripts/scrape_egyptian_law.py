@@ -33,15 +33,69 @@ DEFAULT_USER_AGENT = (
     "polite educational legal RAG indexer)"
 )
 
-# Verified publicly accessible Egyptian legal sources on manshurat.org (extendable via --sources)
+# Verified publicly accessible Egyptian legal sources (manshurat.org & ar.wikisource.org)
 DEFAULT_SOURCES: List[Dict[str, Any]] = [
     {
         "slug": "egypt_constitution_2014",
         "source_type": "constitution",
         "url": "https://manshurat.org/node/14675",
         "metadata": {
-            "law_name": "دستور جمهورية مصر العربية 2014 (المعدل 2019)",
-            "chapter": "أحكام الدستور",
+            "law_name": "الدستور المصري 2014 (المعدل 2019)",
+            "chapter": "الدستور",
+        },
+    },
+    {
+        "slug": "egypt_labor_law_12_2003",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%B9%D9%85%D9%84_%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A",
+        "metadata": {
+            "law_name": "قانون العمل المصري",
+            "law_number": "12 لسنة 2003",
+        },
+    },
+    {
+        "slug": "egypt_labor_law_14_2025",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%B9%D9%85%D9%84_14_%D9%84%D8%B3%D9%86%D8%A9_2025_-_%D9%85%D8%B5%D8%B1",
+        "metadata": {
+            "law_name": "قانون العمل المصري الجديد",
+            "law_number": "14 لسنة 2025",
+        },
+    },
+    {
+        "slug": "egypt_social_insurance_148_2019",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_148_%D9%84%D8%B3%D9%86%D8%A9_2019_%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%AA%D8%A3%D9%85%D9%8A%D9%86%D8%A7%D8%AA_%D8%A7%D9%84%D8%A7%D8%AC%D8%AA%D9%85%D8%A7%D8%B9%D9%8A%D8%A9_%D9%88%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D8%B4%D8%A7%D8%AA_(%D9%85%D8%B5%D8%B1)",
+        "metadata": {
+            "law_name": "قانون التأمينات الاجتماعية والمعاشات",
+            "law_number": "148 لسنة 2019",
+        },
+    },
+    {
+        "slug": "egypt_civil_procedures_13_1968",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_13_%D9%84%D8%B3%D9%86%D8%A9_1968_%D8%A8%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1_%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D9%85%D8%B1%D8%A7%D9%81%D8%B9%D8%A7%D8%AA_%D8%A7%D9%84%D9%85%D8%AF%D9%86%D9%8A%D8%A9_%D9%88%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D9%8A%D8%A9/_%D9%85%D8%B5%D8%B1",
+        "metadata": {
+            "law_name": "قانون المرافعات المدنية والتجارية",
+            "law_number": "13 لسنة 1968",
+        },
+    },
+    {
+        "slug": "egypt_personal_status_1_2000",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%B1%D9%82%D9%85_1_%D9%84%D8%B3%D9%86%D8%A9_2000_-_%D9%85%D8%B5%D8%B1",
+        "metadata": {
+            "law_name": "قانون تنظيم أوضاع وإجراءات التقاضي في الأحوال الشخصية",
+            "law_number": "1 لسنة 2000",
+        },
+    },
+    {
+        "slug": "egypt_ip_law_82_2002",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_82_%D9%84%D8%B3%D9%86%D8%A9_2002_-_%D9%85%D8%B5%D8%B1",
+        "metadata": {
+            "law_name": "قانون حماية حقوق الملكية الفكرية",
+            "law_number": "82 لسنة 2002",
         },
     },
     {
@@ -78,6 +132,42 @@ DEFAULT_SOURCES: List[Dict[str, Any]] = [
         "metadata": {
             "law_name": "قانون الاستثمار المصري",
             "law_number": "72 لسنة 2017",
+        },
+    },
+    {
+        "slug": "egypt_judicial_authority_law",
+        "source_type": "statute",
+        "url": "https://manshurat.org/node/63718",
+        "metadata": {
+            "law_name": "قانون السلطة القضائية المصري",
+            "law_number": "46 لسنة 1972",
+        },
+    },
+    {
+        "slug": "egypt_competition_protection_law",
+        "source_type": "statute",
+        "url": "https://manshurat.org/content/qnwn-hmy-lmnfs-wmn-lmmrst-lhtkry",
+        "metadata": {
+            "law_name": "قانون حماية المنافسة ومنع الممارسات الاحتكارية",
+            "law_number": "3 لسنة 2005",
+        },
+    },
+    {
+        "slug": "scc_ruling_gift_revocation",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/74572",
+        "metadata": {
+            "court_name": "المحكمة الدستورية العليا",
+            "topic": "عدم دستورية منع الأب من الرجوع في الهبة لأبنائه في القانون المدني",
+        },
+    },
+    {
+        "slug": "ruling_personal_status_article_151",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/72196",
+        "metadata": {
+            "court_name": "القضاء المصري",
+            "topic": "الطعن على المادة 151 من لائحة الأقباط الأرثوذكس لسنة 1938",
         },
     },
 ]

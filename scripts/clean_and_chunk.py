@@ -47,9 +47,12 @@ ARTICLE_HEADER_RE = re.compile(
 ARTICLE_NUM_RE = re.compile(r"[\d]+(?:\s*مكرر(?:\s*[أبجدهوز])?)?")
 
 NOISE_TAGS = ("script", "style", "nav", "header", "footer", "aside", "noscript", "iframe", "form")
-# Use token boundaries so words like "padding", "reading", or "header-content" are never falsely stripped
+# Use token boundaries so words like "padding", "reading", or "vector-toc-available" are never falsely stripped
 NOISE_CLASS_RE = re.compile(
-    r"(?:^|[\s_-])(ad|ads|advert|banner|sidebar|menu|breadcrumb|share|social|comment|comments)(?:$|[\s_-])",
+    r"(?:^|[\s_-])("
+    r"ad|ads|advert|banner|sidebar|menu|breadcrumb|share|social|comment|comments|"
+    r"mw-editsection|navbox|catlinks|printfooter|mw-jump-link|vector-header"
+    r")(?:$|[\s_-])",
     re.I,
 )
 
@@ -64,15 +67,26 @@ def strip_html_noise(raw_html: str) -> str:
     """Remove scripts, navigation, ads, and boilerplate from HTML and return clean Arabic text."""
     soup = BeautifulSoup(raw_html or "", "lxml")
 
-    for tag in soup.find_all(NOISE_TAGS):
+    # Select main content container BEFORE pruning noise classes so outer wrappers are never wiped
+    main = (
+        soup.find("div", class_="mw-parser-output")
+        or soup.find("article")
+        or soup.find("main")
+        or soup.body
+        or soup
+    )
+
+    for tag in main.find_all(NOISE_TAGS):
         tag.decompose()
 
-    for tag in soup.find_all(attrs={"class": NOISE_CLASS_RE}):
-        tag.decompose()
-    for tag in soup.find_all(attrs={"id": NOISE_CLASS_RE}):
+    for tag in main.find_all(attrs={"id": "toc"}):
         tag.decompose()
 
-    main = soup.find("article") or soup.find("main") or soup.body or soup
+    for tag in main.find_all(attrs={"class": NOISE_CLASS_RE}):
+        tag.decompose()
+    for tag in main.find_all(attrs={"id": NOISE_CLASS_RE}):
+        tag.decompose()
+
     text = main.get_text(separator="\n")
     return clean_arabic_text(text)
 

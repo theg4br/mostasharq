@@ -19,8 +19,9 @@ from app.services.web_search import WebSearchService
 
 logger = logging.getLogger(__name__)
 
-# Cap injected legal context so Qwen2.5-3B stays well within -c 4096 with 768-1024 output tokens
-MAX_CONTEXT_CHARS = 3600
+# Keep injected LLM context compact (~550-650 Arabic tokens) to cut CPU TTFT in half and prevent 3B drift
+MAX_CONTEXT_CHARS = 1900
+MAX_PER_CITATION_CHARS = 650
 
 SSEEvent = Tuple[str, Dict[str, Any]]
 
@@ -32,17 +33,22 @@ def get_system_prompt(mode: ResolvedMode) -> str:
     return LEGAL_IRAC_SYSTEM_PROMPT
 
 
-def format_legal_context(citations: List[Citation], max_chars: int = MAX_CONTEXT_CHARS) -> str:
-    """Format verbatim legal citations as numbered blocks for grounded 3B reasoning."""
+def format_legal_context(
+    citations: List[Citation],
+    max_chars: int = MAX_CONTEXT_CHARS,
+    max_per_citation: int = MAX_PER_CITATION_CHARS,
+) -> str:
+    """Format verbatim legal citations as compact numbered blocks for grounded 3B reasoning."""
     if not citations:
         return "لا توجد نصوص قانونية أو أحكام مرفقة مطابقة لهذا السؤال في قاعدة البيانات الحالية."
 
     blocks: List[str] = []
     used = 0
     for idx, citation in enumerate(citations, start=1):
-        source_url = citation.metadata.get("source_url")
-        url_line = f"\nالرابط: {source_url}" if source_url else ""
-        block = f"[سند {idx} | {citation.title}]{url_line}\n{citation.text}"
+        excerpt = citation.text.strip()
+        if len(excerpt) > max_per_citation:
+            excerpt = excerpt[:max_per_citation].rsplit(" ", 1)[0] + "..."
+        block = f"[سند {idx} | {citation.title}]\n{excerpt}"
         if used + len(block) > max_chars and blocks:
             break
         blocks.append(block)

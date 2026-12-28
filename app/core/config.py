@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     # Embeddings
     embedding_model: str = "intfloat/multilingual-e5-small"
     embedding_dim: int = Field(default=384, gt=0)
+    preload_embedding_model: bool = True
 
     # Retrieval & Fallback
     rag_public_top_k: int = Field(default=3, ge=1, le=20)

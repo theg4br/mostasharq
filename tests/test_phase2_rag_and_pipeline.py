@@ -169,3 +169,28 @@ def test_upload_company_document_endpoint(
             files={"file": ("malware.exe", b"1234", "application/octet-stream")},
         )
         assert bad_resp.status_code == 400
+
+
+def test_hybrid_rerank_boosts_exact_article_and_arabic_lexical_match() -> None:
+    from app.core.schemas import Citation, SourceType
+    from app.services.vector_store import _hybrid_rerank
+
+    candidates = [
+        Citation(
+            source_type=SourceType.CONSTITUTION,
+            title="الدستور المصري - مادة 192",
+            text="تتولى المحكمة الدستورية العليا دون غيرها الرقابة القضائية.",
+            score=0.865,
+            metadata={"article_number": "192"},
+        ),
+        Citation(
+            source_type=SourceType.CONSTITUTION,
+            title="الدستور المصري - مادة 97",
+            text="التقاضي حق مصون ومكفول للكافة وتلتزم الدولة بتقريب جهات التقاضي.",
+            score=0.855,
+            metadata={"article_number": "97"},
+        ),
+    ]
+    reranked = _hybrid_rerank("ما هو حق التقاضي في المادة 97 من الدستور؟", candidates, top_k=2)
+    assert reranked[0].metadata["article_number"] == "97"
+

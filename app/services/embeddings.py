@@ -69,6 +69,10 @@ class E5EmbeddingService:
             return stripped
         return f"passage: {stripped}"
 
+    def warmup(self) -> None:
+        """Pre-load the embedding model into CPU RAM at startup to eliminate first-request latency."""
+        self._load_model()
+
     def embed_query(self, text: str) -> List[float]:
         model = self._load_model()
         prefixed = self._prefix_query(text)
