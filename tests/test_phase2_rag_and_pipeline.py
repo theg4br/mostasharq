@@ -54,7 +54,7 @@ def test_strip_html_noise_drops_scripts_nav_and_ads() -> None:
         "<nav>القائمة الرئيسية</nav>"
         "<div class='ads-banner'>إعلان تجاري</div>"
         "<script>alert(1)</script>"
-        "<article><p>مادة 1: مصر دولة ذات سيادة.</p></article>"
+        "<article class='reading-body padding-lg'><p>مادة 1: مصر دولة ذات سيادة.</p></article>"
         "<footer>جميع الحقوق محفوظة</footer>"
         "</body></html>"
     )

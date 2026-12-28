@@ -47,7 +47,11 @@ ARTICLE_HEADER_RE = re.compile(
 ARTICLE_NUM_RE = re.compile(r"[\d]+(?:\s*مكرر(?:\s*[أبجدهوز])?)?")
 
 NOISE_TAGS = ("script", "style", "nav", "header", "footer", "aside", "noscript", "iframe", "form")
-NOISE_CLASS_RE = re.compile(r"(ad|ads|banner|sidebar|menu|breadcrumb|share|social|comment)", re.I)
+# Use token boundaries so words like "padding", "reading", or "header-content" are never falsely stripped
+NOISE_CLASS_RE = re.compile(
+    r"(?:^|[\s_-])(ad|ads|advert|banner|sidebar|menu|breadcrumb|share|social|comment|comments)(?:$|[\s_-])",
+    re.I,
+)
 
 OUTPUT_FILE_MAP = {
     "constitution": "constitution.jsonl",
