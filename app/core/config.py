@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     # Retrieval & Fallback
     rag_public_top_k: int = Field(default=3, ge=1, le=20)
     rag_private_top_k: int = Field(default=2, ge=1, le=20)
-    rag_score_threshold: float = Field(default=0.65, ge=0.0, le=1.0)
-    web_search_max_results: int = Field(default=3, ge=1, le=10)
+    rag_score_threshold: float = Field(default=0.90, ge=0.0, le=1.0)
+    web_search_max_results: int = Field(default=4, ge=1, le=10)
 
     # Optional Redis Cache
     enable_redis_cache: bool = True

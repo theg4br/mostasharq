@@ -53,7 +53,7 @@ class WebSearchService:
         self,
         query: str,
         max_results: int | None = None,
-        timeout_seconds: float = 5.0,
+        timeout_seconds: float = 8.0,
     ) -> List[Citation]:
         """Run DuckDuckGo text search off the event loop with a strict timeout."""
         limit = max_results or self._max_results
