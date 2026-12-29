@@ -179,12 +179,13 @@ class ChatPipeline:
             private_top_k=self._settings.rag_private_top_k,
         )
 
-        # Strict relevance filtering: NEVER pollute the 3B model with irrelevant low-score public chunks
+        # Keep solid Qdrant citations (>= min_qdrant_floor) separate from the web-search trigger threshold
         threshold = self._settings.rag_score_threshold
+        min_qdrant_floor = min(threshold, 0.65)
         citations = [
             c
             for c in raw_citations
-            if c.source_type.value == "private_case" or c.score >= threshold
+            if c.source_type.value == "private_case" or c.score >= min_qdrant_floor
         ]
 
         # 4. Web-Search-First Priority for Public Queries (privacy-safe: disabled by default for company_id)
@@ -197,9 +198,8 @@ class ChatPipeline:
             if web_citations:
                 used_web_search = True
                 private_only = [c for c in citations if c.source_type.value == "private_case"]
-                # Keep top high-confidence Qdrant statutes/cases as supporting references after web results
                 supporting_public = [
-                    c for c in raw_citations if c.source_type.value != "private_case" and c.score >= 0.75
+                    c for c in raw_citations if c.source_type.value != "private_case" and c.score >= min_qdrant_floor
                 ][:2]
                 citations = private_only + web_citations + supporting_public
 
