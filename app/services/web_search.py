@@ -102,6 +102,37 @@ class WebSearchService:
         citations.sort(key=lambda c: c.score, reverse=True)
         return citations[:max_results]
 
+    @staticmethod
+    async def _enrich_top_result(citations: List[Citation], timeout_seconds: float = 3.5) -> List[Citation]:
+        """Fetch clean readable text from the top trusted legal result so answers see full statutory text."""
+        if not citations:
+            return citations
+        top = citations[0]
+        url = str(top.metadata.get("source_url") or "").strip()
+        if not url.startswith(("http://", "https://")) or score_web_domain(url) <= 0:
+            return citations
+        try:
+            async with httpx.AsyncClient(
+                timeout=timeout_seconds,
+                follow_redirects=True,
+                headers={"User-Agent": "MostasharQ-LegalResearch/1.0"},
+            ) as client:
+                resp = await client.get(url)
+                if resp.status_code != 200 or "text/html" not in resp.headers.get("content-type", ""):
+                    return citations
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(resp.text, "lxml")
+            for tag in soup(["script", "style", "nav", "header", "footer", "aside", "noscript", "form"]):
+                tag.decompose()
+            container = soup.find("article") or soup.find("main") or soup.body or soup
+            text = " ".join(container.get_text(" ", strip=True).split())
+            if len(text) > len(top.text) + 120:
+                enriched = top.model_copy(update={"text": text[:1400]})
+                return [enriched] + citations[1:]
+        except Exception as exc:
+            logger.debug("Top-1 reader skipped for %s: %s", url, exc)
+        return citations
+
     def _search_sync(self, query: str, max_results: int) -> List[Citation]:
         search_query = self._build_legal_query(query)
         citations: List[Citation] = []
@@ -158,7 +189,7 @@ class WebSearchService:
             try:
                 hits = await self._search_serper(query, limit, timeout_seconds)
                 if hits:
-                    return hits
+                    return await self._enrich_top_result(hits)
             except Exception as exc:
                 logger.warning("Serper search failed, falling back to ddgs: %s", exc)
 

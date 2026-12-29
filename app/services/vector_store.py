@@ -448,11 +448,84 @@ class VectorStoreService:
         private_top_k: int = 2,
     ) -> Tuple[List[Citation], float]:
         """Search public law and (when company_id is provided) tenant-isolated private docs."""
-        citations = self.search_public(query, top_k=public_top_k)
-        if company_id:
+        citations: List[Citation] = []
+        if public_top_k > 0:
+            citations.extend(self.search_public(query, top_k=public_top_k))
+        if company_id and private_top_k > 0:
             citations.extend(
                 self.search_private(query, company_id=company_id, top_k=private_top_k)
             )
         citations.sort(key=lambda c: c.score, reverse=True)
         best_score = citations[0].score if citations else 0.0
         return citations, best_score
+
+    def list_private_documents(self, company_id: str, limit: int = 500) -> List[Dict[str, Any]]:
+        """List distinct indexed documents for a single tenant (strictly filtered by company_id)."""
+        clean_company_id = (company_id or "").strip()
+        if not clean_company_id:
+            return []
+        self.ensure_collections()
+        tenant_filter = qmodels.Filter(
+            must=[
+                qmodels.FieldCondition(
+                    key="company_id",
+                    match=qmodels.MatchValue(value=clean_company_id),
+                )
+            ]
+        )
+        points, _ = self._client.scroll(
+            collection_name=self._private_collection,
+            scroll_filter=tenant_filter,
+            limit=limit,
+            with_payload=True,
+            with_vectors=False,
+        )
+        docs: Dict[str, Dict[str, Any]] = {}
+        for pt in points:
+            payload = pt.payload or {}
+            title = str(payload.get("doc_title") or "مستند").strip()
+            entry = docs.setdefault(
+                title,
+                {
+                    "doc_title": title,
+                    "doc_type": str(payload.get("doc_type") or "contract"),
+                    "chunks_count": 0,
+                },
+            )
+            entry["chunks_count"] += 1
+        return sorted(docs.values(), key=lambda d: d["doc_title"])
+
+    def delete_private_document(self, company_id: str, doc_title: str) -> int:
+        """Delete all chunks belonging to one tenant's document; returns deleted chunk estimate."""
+        clean_company_id = (company_id or "").strip()
+        clean_title = (doc_title or "").strip()
+        if not clean_company_id or not clean_title:
+            return 0
+        self.ensure_collections()
+        doc_filter = qmodels.Filter(
+            must=[
+                qmodels.FieldCondition(
+                    key="company_id",
+                    match=qmodels.MatchValue(value=clean_company_id),
+                ),
+                qmodels.FieldCondition(
+                    key="doc_title",
+                    match=qmodels.MatchValue(value=clean_title),
+                ),
+            ]
+        )
+        points, _ = self._client.scroll(
+            collection_name=self._private_collection,
+            scroll_filter=doc_filter,
+            limit=500,
+            with_payload=False,
+            with_vectors=False,
+        )
+        count = len(points)
+        if count > 0:
+            self._client.delete(
+                collection_name=self._private_collection,
+                points_selector=qmodels.FilterSelector(filter=doc_filter),
+                wait=True,
+            )
+        return count

@@ -124,12 +124,28 @@ class ParsedInput:
     monetary_amounts: List[str] = field(default_factory=list)
     is_followup: bool = False
     needs_multidoc: bool = False
+    sub_queries: List[str] = field(default_factory=list)
     retrieval_hint: str = ""
     prompt_directive: str = ""
 
     def to_metadata(self) -> Dict[str, Any]:
         """Return a compact JSON-serializable summary for SSE metadata/observability."""
         return asdict(self)
+
+
+def split_compound_query(query: str) -> List[str]:
+    """Split simple two-topic Arabic penalty/legal queries like 'عقوبة السرقة والقتل العمد'."""
+    clean = clean_arabic_text(query)
+    match = re.match(
+        r"^(عقوب[ةه]|حكم|إجراءات|اجراءات|شروط|مدة|غرامة|غرامه)\s+(ال\S{3,}(?:\s+[^\sو]{2,})?)\s+و(ال\S{3,}(?:\s+\S{2,})?)\s*[؟?]*$",
+        clean,
+    )
+    if not match:
+        return []
+    prefix, part_a, part_b = match.group(1), match.group(2).strip(), match.group(3).strip()
+    if part_a == part_b:
+        return []
+    return [f"{prefix} {part_a}", f"{prefix} {part_b}"]
 
 
 def _extract_unique(pattern: re.Pattern[str], text: str, limit: int = 6) -> List[str]:
@@ -178,10 +194,12 @@ def parse_user_input(
         and (len(normalized.split()) <= 9 or FOLLOWUP_CUES_RE.search(normalized))
     )
 
+    sub_queries = split_compound_query(normalized)
     needs_multidoc = bool(
         intent == "comparison"
         or len(article_numbers) >= 2
         or len(detected_laws) >= 2
+        or len(sub_queries) >= 2
     )
 
     # Build lightweight retrieval hint (never replaces original wording)
@@ -201,6 +219,7 @@ def parse_user_input(
         monetary_amounts=monetary_amounts,
         is_followup=is_followup,
         needs_multidoc=needs_multidoc,
+        sub_queries=sub_queries,
         retrieval_hint=retrieval_hint,
         prompt_directive=INTENT_DIRECTIVES.get(intent, ""),
     )

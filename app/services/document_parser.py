@@ -136,7 +136,10 @@ class DocumentParserService:
         if ext == ".pdf":
             reader = PdfReader(BytesIO(content))
             pages = [(page.extract_text() or "") for page in reader.pages]
-            return clean_arabic_text("\n\n".join(pages))
+            extracted = clean_arabic_text("\n\n".join(pages))
+            if extracted:
+                return extracted
+            return self._ocr_scanned_pdf(content)
 
         # .docx
         doc = DocxDocument(BytesIO(content))
@@ -147,6 +150,21 @@ class DocumentParserService:
                 if row_text:
                     parts.append(row_text)
         return clean_arabic_text("\n".join(parts))
+
+    @staticmethod
+    def _ocr_scanned_pdf(content: bytes) -> str:
+        """Optional OCR fallback for scanned Arabic/English PDFs when pytesseract & pdf2image exist."""
+        try:
+            from pdf2image import convert_from_bytes  # type: ignore[import-not-found]
+            import pytesseract  # type: ignore[import-not-found]
+        except ImportError:
+            return ""
+        try:
+            images = convert_from_bytes(content, dpi=220)
+            texts = [pytesseract.image_to_string(img, lang="ara+eng") for img in images]
+            return clean_arabic_text("\n\n".join(texts))
+        except Exception:
+            return ""
 
     def parse_and_chunk(self, filename: str, content: bytes) -> List[str]:
         """Extract text from file bytes and split into overlapping chunks."""
