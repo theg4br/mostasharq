@@ -98,6 +98,42 @@ COMPANY_DOC_HINTS = (
     "document", "memo", "policy", "agreement", "terms",
 )
 
+# Maps everyday Egyptian colloquial scenarios to formal Egyptian statutory terms for RAG retrieval
+COLLOQUIAL_LEGAL_EXPANSIONS = (
+    (
+        ("انستاباي", "إنستاباي", "instapay", "فودافون كاش", "محفظة إلكترونية", "حولت فلوس", "حولتله", "بعتله فلوس", "بلوك", "ضحك عليا", "اتنصب", "نصب عليا"),
+        "النصب والاحتيال والاستيلاء على نقود الغير المادة 336 قانون العقوبات جرائم الإنترنت",
+    ),
+    (
+        ("فصلوني", "اطردت", "فصل من الشغل", "فصل تعسفي", "مرتبي", "مستحقاتي"),
+        "الفصل التعسفي والتعويض المادة 122 قانون العمل المصري",
+    ),
+    (
+        ("خلع", "أخلع", "اخلع"),
+        "الخلع المادة 20 قانون تنظيم أوضاع وإجراءات التقاضي في الأحوال الشخصية 1 لسنة 2000",
+    ),
+    (
+        ("نفقة", "جوزي مش بيصرف", "بيصرف", "حضانة", "طلاق", "قايمة", "قائمة منقولات"),
+        "النفقة والحضانة والطلاق قانون الأحوال الشخصية 1 لسنة 2000",
+    ),
+    (
+        ("شتمني", "سبني", "تشهير", "هددني", "ابتزني", "ابتزاز"),
+        "السب والقذف والتهديد والابتزاز قانون العقوبات المصري",
+    ),
+    (
+        ("إيصال أمانة", "ايصال امانة", "تبديد", "خيانة أمانة"),
+        "خيانة الأمانة والتبديد المادة 341 قانون العقوبات المصري",
+    ),
+    (
+        ("اتسرق", "سرق", "سرقة"),
+        "جريمة السرقة قانون العقوبات المصري",
+    ),
+    (
+        ("معاش", "معاشات", "تأمينات"),
+        "قانون التأمينات الاجتماعية والمعاشات 148 لسنة 2019",
+    ),
+)
+
 
 @dataclass(frozen=True)
 class RouteDecision:
@@ -145,6 +181,18 @@ class QueryRouterService:
             return True
 
         return False
+
+    @staticmethod
+    def expand_legal_query(query: str) -> str:
+        """Enrich colloquial Egyptian queries with formal statutory terms for Qdrant retrieval."""
+        lower = query.strip().lower()
+        extras: list[str] = []
+        for triggers, expansion in COLLOQUIAL_LEGAL_EXPANSIONS:
+            if any(t in lower for t in triggers):
+                extras.append(expansion)
+        if not extras:
+            return query.strip()
+        return f"{query.strip()} — {' | '.join(extras)}"
 
     def route(
         self,

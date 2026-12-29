@@ -118,6 +118,10 @@ def test_router_blocks_non_legal_queries_and_detects_dialects() -> None:
     )
     assert instapay_fraud.in_scope is True
     assert instapay_fraud.mode == "egyptian_colloquial"
+    expanded = router.expand_legal_query(
+        "حولت فلوس لحد على انستاباي عشان أشتري حاجة أونلاين وعمل لي بلوك، إزاي أتصرف؟"
+    )
+    assert "336" in expanded and "النصب" in expanded
 
     formal = router.route("ما هو التكييف القانوني للفصل التعسفي طبقاً للمادة 122 من قانون العمل؟")
     assert formal.in_scope is True
@@ -304,3 +308,8 @@ def test_public_low_score_query_triggers_duckduckgo_fallback(
     assert events[0][1]["used_web_search"] is True
     assert len(fake_web.calls) == 1
     assert any(c["source_type"] == "web_search" for c in events[1][1]["citations"])
+    # Ensure low-score irrelevant Qdrant citations (< 0.65) are filtered out
+    assert all(
+        c["source_type"] == "web_search" or c["score"] >= 0.65
+        for c in events[1][1]["citations"]
+    )
