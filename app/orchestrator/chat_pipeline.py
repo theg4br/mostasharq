@@ -130,6 +130,21 @@ class ChatPipeline:
             yield ("done", {"finish_reason": "out_of_scope"})
             return
 
+        if decision.direct_reply is not None:
+            meta = ChatMetadata(
+                mode=decision.mode,
+                in_scope=True,
+                from_cache=False,
+                used_web_search=False,
+                company_id=request.company_id,
+                citation_count=0,
+            )
+            yield ("metadata", meta.model_dump())
+            yield ("citations", {"citations": []})
+            yield ("token", {"delta": decision.direct_reply})
+            yield ("done", {"finish_reason": "stop"})
+            return
+
         # 2. Optional Redis Cache (STRICTLY single-turn public queries only)
         is_public_query = request.company_id is None and not request.history
         cache_key: Optional[str] = None
