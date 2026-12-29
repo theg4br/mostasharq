@@ -23,7 +23,9 @@ OUT_OF_SCOPE_COLLOQUIAL = (
 )
 
 IDENTITY_PATTERNS = re.compile(
-    r"^\s*(?:انت مين|أنت مين|مين انت|مين أنت|عرفني بنفسك|عرف نفسك|من أنت|من انت|ايه ده|إيه ده|who are you|what are you)\s*[؟?؟!.]*\s*$",
+    r"(?:انت مين|أنت مين|مين انت|مين أنت|عرفني بنفسك|عرف نفسك|من أنت|من انت|"
+    r"بتعمل ايه|بتعمل إيه|تقدر تساعدني في ايه|تقدر تساعدني في إيه|"
+    r"who are you|what can you do)",
     re.I,
 )
 
@@ -144,7 +146,7 @@ class QueryRouterService:
         mode = self.detect_mode(query, requested_mode=requested_mode)
         clean = query.strip()
 
-        if IDENTITY_PATTERNS.match(clean):
+        if len(clean) <= 80 and IDENTITY_PATTERNS.search(clean) and not LEGAL_OVERRIDE_RE.search(clean):
             return RouteDecision(in_scope=True, mode=mode, direct_reply=IDENTITY_REPLY)
         if GREETING_PATTERNS.match(clean):
             return RouteDecision(in_scope=True, mode=mode, direct_reply=GREETING_REPLY)
