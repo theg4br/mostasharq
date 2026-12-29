@@ -22,6 +22,37 @@ OUT_OF_SCOPE_COLLOQUIAL = (
     "أو الإيجار أو أي قضية، اسألني وأنا معاك!"
 )
 
+IDENTITY_PATTERNS = re.compile(
+    r"^\s*(?:انت مين|أنت مين|مين انت|مين أنت|عرفني بنفسك|عرف نفسك|من أنت|من انت|ايه ده|إيه ده|who are you|what are you)\s*[؟?؟!.]*\s*$",
+    re.I,
+)
+
+GREETING_PATTERNS = re.compile(
+    r"^\s*(?:اهلا|أهلا|أهلاً|اهلاً|السلام عليكم|سلام عليكم|ازيك|إزيك|عامل ايه|عامل إيه|صباح الخير|مساء الخير|مرحبا|مرحباً|هاي|هلو|hi|hello|hey)\s*[؟?؟!.]*\s*$",
+    re.I,
+)
+
+THANKS_PATTERNS = re.compile(
+    r"^\s*(?:شكرا|شكراً|متشكر|تسلم|يعطيك العافية|جزاك الله خيرا|جزاك الله خيراً|تمام شكرا|thanks|thank you)\s*[!.]*\s*$",
+    re.I,
+)
+
+IDENTITY_REPLY = (
+    "أهلاً بك! أنا **مستشارَك (MostasharQ)** — مساعدك القانوني الذكي المتخصص في **القانون المصري**.\n\n"
+    "أقدر أساعدك في:\n"
+    "- شرح وتفسير مواد الدستور والقوانين المصرية (العمل، العقوبات، الإجراءات الجنائية، الأحوال الشخصية، التأمينات، المرافعات، الاستثمار، وغيرها).\n"
+    "- الاستشهاد بأحكام محكمة النقض والمحكمة الدستورية العليا.\n"
+    "- تحليل العقود ومستندات الشركات الخاصة بشكل معزول وسري.\n\n"
+    "اتفضل اسألني أي سؤال قانوني بالفصحى أو بالعامية المصرية!"
+)
+
+GREETING_REPLY = (
+    "أهلاً وسهلاً بك في **مستشارَك**! إزيك؟ اتفضل قولي سؤالك القانوني أو المشكلة اللي بتواجهك "
+    "بالفصحى أو بالعامية المصرية وأنا هساعدك بالسند القانوني والخطوات العملية."
+)
+
+THANKS_REPLY = "العفو تحت أمرك في أي وقت! لو عندك أي سؤال قانوني تاني أنا موجود."
+
 # High-level legal override signals (so e.g. "مسؤولية الطبيب القانونية" is never rejected)
 LEGAL_OVERRIDE_RE = re.compile(
     r"(قانون|دستور|محكمة|محامي|قضية|دعوى|عقد|تعويض|محضر|بلاغ|شرطة|نيابة|عقوبة|مادة|legal|law|court|contract)",
@@ -66,6 +97,7 @@ class RouteDecision:
     in_scope: bool
     mode: ResolvedMode
     refusal_message: Optional[str] = None
+    direct_reply: Optional[str] = None
 
 
 class QueryRouterService:
@@ -108,8 +140,17 @@ class QueryRouterService:
         requested_mode: ResponseMode = ResponseMode.AUTO,
         has_company_context: bool = False,
     ) -> RouteDecision:
-        """Classify mode and enforce lightweight pre-LLM non-legal guardrail."""
+        """Classify mode, handle direct greetings/identity, and enforce non-legal guardrail."""
         mode = self.detect_mode(query, requested_mode=requested_mode)
+        clean = query.strip()
+
+        if IDENTITY_PATTERNS.match(clean):
+            return RouteDecision(in_scope=True, mode=mode, direct_reply=IDENTITY_REPLY)
+        if GREETING_PATTERNS.match(clean):
+            return RouteDecision(in_scope=True, mode=mode, direct_reply=GREETING_REPLY)
+        if THANKS_PATTERNS.match(clean):
+            return RouteDecision(in_scope=True, mode=mode, direct_reply=THANKS_REPLY)
+
         in_scope = self.is_legal_query(query, has_company_context=has_company_context)
         if not in_scope:
             refusal = (

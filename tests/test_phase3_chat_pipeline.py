@@ -131,6 +131,11 @@ def test_router_blocks_non_legal_queries_and_detects_dialects() -> None:
     )
     assert forced.mode == "legal_irac"
 
+    identity = router.route("انت مين")
+    assert identity.in_scope is True
+    assert identity.direct_reply is not None
+    assert "مستشارَك" in identity.direct_reply
+
 
 def test_llm_client_payload_uses_cpu_tuned_defaults() -> None:
     settings = Settings(_env_file=None)
