@@ -141,7 +141,8 @@ def test_llm_client_payload_uses_cpu_tuned_defaults() -> None:
     settings = Settings(_env_file=None)
     client = LLMClientService(settings=settings)
     payload = client.build_payload("sys", "usr")
-    assert payload["model"] == "Qwen2.5-3B-Instruct.Q4_K_M.gguf"
+    assert payload["model"] == "Gemma3-4B-It.Q4_K_M.gguf"
+    assert payload["messages"] == [{"role": "user", "content": "sys\n\nusr"}]
     assert payload["max_tokens"] == 1024
     assert payload["temperature"] == 0.25
     assert payload["top_p"] == 0.9

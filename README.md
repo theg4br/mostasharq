@@ -1,12 +1,12 @@
 # MostasharQ (مستشارَك)
 
-A production-ready, modular, **CPU-first** AI legal assistant for **Egyptian Law**, engineered to maximize accuracy, depth, and speed from the local fine-tuned 3B model (`Qwen2.5-3B-Instruct.Q4_K_M.gguf`) at **zero paid LLM API cost and zero GPU hosting cost**.
+A production-ready, modular, **CPU-first** AI legal assistant for **Egyptian Law**, engineered to maximize accuracy, depth, and speed from the local fine-tuned **Gemma 3 4B** model (`Gemma3-4B-It.Q4_K_M.gguf`) at **zero paid LLM API cost and zero GPU hosting cost**.
 
 ---
 
 ## Core Architecture
 
-- **Local 3B LLM (`llama-server`)**: Serves [`theg4br/MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF`](https://huggingface.co/theg4br/MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF) (`Qwen2.5-3B-Instruct.Q4_K_M.gguf`, ~2 GB) over OpenAI-compatible `/v1/chat/completions` with Flash Attention, `q8_0` KV-cache quantization, and `cache_prompt: true` for fast CPU Time-To-First-Token.
+- **Local 4B LLM (`llama-server`)**: Serves [`theg4br/MostasharQ-Gemma3-4B-Egyptian-Law-GGUF`](https://huggingface.co/theg4br/MostasharQ-Gemma3-4B-Egyptian-Law-GGUF) (`Gemma3-4B-It.Q4_K_M.gguf`, ~2.4 GB) over OpenAI-compatible `/v1/chat/completions` with Gemma 3 `system`-role folding, Flash Attention, `q8_0` KV-cache quantization, and `cache_prompt: true` for fast CPU Time-To-First-Token.
 - **Exact Citation Injection**: Python injects verbatim Egyptian Constitution articles, statutes, Court of Cassation rulings, or private company document excerpts directly via SSE (`event: citations`) **before** the LLM streams its analysis (`event: token`).
 - **Pre-LLM Guardrail & Dialect Router**: Rejects non-legal queries in Python (<1 ms, zero CPU/LLM waste) and routes between:
   - `legal_irac` — Formal legal Arabic (IRAC analysis).
@@ -27,8 +27,8 @@ A production-ready, modular, **CPU-first** AI legal assistant for **Egyptian Law
 ```bash
 mkdir -p models
 curl -L \
-  "https://huggingface.co/theg4br/MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF/resolve/main/Qwen2.5-3B-Instruct.Q4_K_M.gguf" \
-  -o models/Qwen2.5-3B-Instruct.Q4_K_M.gguf
+  "https://huggingface.co/theg4br/MostasharQ-Gemma3-4B-Egyptian-Law-GGUF/resolve/main/Gemma3-4B-It.Q4_K_M.gguf" \
+  -o models/Gemma3-4B-It.Q4_K_M.gguf
 ```
 
 ### 2. Configure Environment
