@@ -31,8 +31,9 @@ def clean_arabic_text(text: str) -> str:
     cleaned = MULTI_NEWLINE_RE.sub("\n\n", cleaned)
     # Remove stray spaces before Arabic/Latin punctuation ("مادة 10 :" -> "مادة 10:")
     cleaned = re.sub(r"\s+([:؛،.])", r"\1", cleaned)
-    # Collapse leftover Wiki edit/reference markers like "[1]", "[عدل]"
+    # Collapse leftover Wiki edit/reference markers and site skip-nav boilerplate
     cleaned = re.sub(r"\[(?:\d{1,3}|عدل|بحاجة لمصدر)\]", "", cleaned)
+    cleaned = re.sub(r"تجاوز إلى المحتوى الرئيسي", "", cleaned)
     cleaned = MULTI_SPACE_RE.sub(" ", cleaned) if "\n" not in cleaned else "\n".join(
         MULTI_SPACE_RE.sub(" ", line).strip() for line in cleaned.split("\n")
     )
