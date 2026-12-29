@@ -21,6 +21,7 @@ from app.services.harness import (
     format_grounded_evidence,
     merge_and_rank_citations,
 )
+from app.services.input_parser import ParsedInput, parse_user_input
 from app.services.llm_client import LLMClientService
 from app.services.router import QueryRouterService, ResolvedMode
 from app.services.vector_store import VectorStoreService
@@ -60,6 +61,7 @@ def build_structured_user_prompt(
     citations: List[Citation],
     mode: ResolvedMode,
     max_context_chars: int = MAX_CONTEXT_CHARS,
+    intent_directive: str = "",
 ) -> str:
     """Build a natural, grounded prompt with verified reference anchors for the 3B model."""
     context_block = format_legal_context(citations, max_chars=max_context_chars)
@@ -81,11 +83,12 @@ def build_structured_user_prompt(
         else "أجب باللغة العربية الفصحى بعمق وتفصيل ووضوح (مع ذكر أرقام المواد، الشروط والاستثناءات، العقوبات أو الآثار، والاستشهاد بأحكام المحاكم المرفقة إن وجدت) وبأسلوب طبيعي وسلس يناسب السؤال بدون قالب جامد."
     )
 
+    directive_block = f"\nتوجيه خاص بنوع السؤال: {intent_directive.strip()}" if intent_directive.strip() else ""
     return (
         f"السند القانوني المرفق:\n{context_block}\n\n"
         f"سؤال المستخدم:\n{query.strip()}\n\n"
         f"{grounding_rule}\n"
-        f"{style_hint}"
+        f"{style_hint}{directive_block}"
     )
 
 
@@ -181,14 +184,21 @@ class ChatPipeline:
             else None
         )
 
-        # 3. Deterministic Retrieval Harness: multi-turn contextualization + colloquial->MSA expansion
-        contextual_query = contextualize_query(request.query, history=history_dicts)
+        # 3. Input Understanding Layer + Deterministic Retrieval Harness
+        parsed: ParsedInput = parse_user_input(request.query, history=history_dicts)
+        contextual_query = contextualize_query(parsed.normalized_query, history=history_dicts)
         retrieval_query = expand_legal_query(contextual_query)
+        if parsed.retrieval_hint and parsed.retrieval_hint not in retrieval_query:
+            retrieval_query = f"{retrieval_query} {parsed.retrieval_hint}".strip()
+
+        public_top_k = self._settings.rag_public_top_k
+        if parsed.needs_multidoc:
+            public_top_k = max(public_top_k, 4)
 
         raw_citations, best_score = self._vector_store.search_all(
             query=retrieval_query,
             company_id=request.company_id,
-            public_top_k=self._settings.rag_public_top_k,
+            public_top_k=public_top_k,
             private_top_k=self._settings.rag_private_top_k,
         )
 
@@ -238,10 +248,11 @@ class ChatPipeline:
         # 6. Structured Prompt Skeleton & Streaming from llama-server
         system_prompt = get_system_prompt(decision.mode)
         user_prompt = build_structured_user_prompt(
-            query=request.query,
+            query=parsed.normalized_query,
             citations=citations,
             mode=decision.mode,
             max_context_chars=self._settings.rag_max_context_chars,
+            intent_directive=parsed.prompt_directive,
         )
 
         llm_kwargs: Dict[str, Any] = {
