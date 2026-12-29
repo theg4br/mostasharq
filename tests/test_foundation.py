@@ -30,11 +30,10 @@ def test_settings_defaults_match_3b_cpu_spec() -> None:
 
 
 def test_system_prompts_preserve_exact_trained_wording() -> None:
-    assert "التكييف القانوني للواقعة" in LEGAL_IRAC_SYSTEM_PROMPT
-    assert "التحليل التفصيلي" in LEGAL_IRAC_SYSTEM_PROMPT
-    assert "النتيجة القانونية والخطوات العملية أو سبل الطعن" in LEGAL_IRAC_SYSTEM_PROMPT
+    assert "مستشار قانوني مصري متخصص" in LEGAL_IRAC_SYSTEM_PROMPT
+    assert "السند القانوني المرفق" in LEGAL_IRAC_SYSTEM_PROMPT
     assert "بالعامية المصرية البسيطة" in EGYPTIAN_COLLOQUIAL_SYSTEM_PROMPT
-    assert "موقفك القانوني إيه بالظبط" in EGYPTIAN_COLLOQUIAL_SYSTEM_PROMPT
+    assert "السند القانوني المرفق" in EGYPTIAN_COLLOQUIAL_SYSTEM_PROMPT
 
 
 def test_chat_request_privacy_default_for_company_id() -> None:

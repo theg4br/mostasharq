@@ -194,3 +194,28 @@ def test_hybrid_rerank_boosts_exact_article_and_arabic_lexical_match() -> None:
     reranked = _hybrid_rerank("ما هو حق التقاضي في المادة 97 من الدستور؟", candidates, top_k=2)
     assert reranked[0].metadata["article_number"] == "97"
 
+
+def test_build_law_overview_record_extracts_chapters_dynamically() -> None:
+    from scripts.clean_and_chunk import build_law_overview_record
+
+    sample_text = (
+        "الكتاب الأول: أحكام ابتدائية\n"
+        "مادة 1: تسري أحكام هذا القانون.\n"
+        "الباب الأول: القواعد العمومية\n"
+        "مادة 2: نص المادة الثانية.\n"
+        "الكتاب الثاني: الجنايات والجنح\n"
+        "مادة 3: نص المادة الثالثة.\n"
+    )
+    rec = build_law_overview_record(
+        source_type="statute",
+        metadata={"law_name": "قانون العقوبات المصري", "law_number": "58 لسنة 1937"},
+        raw_text=sample_text,
+        article_count=3,
+        source_url="https://manshurat.org/node/14677",
+    )
+    assert rec is not None
+    assert rec["article_number"] == "ملخص وهيكل القانون"
+    assert "الكتاب الأول: أحكام ابتدائية" in rec["text"]
+    assert "الكتاب الثاني: الجنايات والجنح" in rec["text"]
+
+
