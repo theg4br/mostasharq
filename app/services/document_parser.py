@@ -29,6 +29,13 @@ def clean_arabic_text(text: str) -> str:
     lines = [MULTI_SPACE_RE.sub(" ", line).strip() for line in cleaned.split("\n")]
     cleaned = "\n".join(lines)
     cleaned = MULTI_NEWLINE_RE.sub("\n\n", cleaned)
+    # Remove stray spaces before Arabic/Latin punctuation ("مادة 10 :" -> "مادة 10:")
+    cleaned = re.sub(r"\s+([:؛،.])", r"\1", cleaned)
+    # Collapse leftover Wiki edit/reference markers like "[1]", "[عدل]"
+    cleaned = re.sub(r"\[(?:\d{1,3}|عدل|بحاجة لمصدر)\]", "", cleaned)
+    cleaned = MULTI_SPACE_RE.sub(" ", cleaned) if "\n" not in cleaned else "\n".join(
+        MULTI_SPACE_RE.sub(" ", line).strip() for line in cleaned.split("\n")
+    )
     return cleaned.strip()
 
 
@@ -84,7 +91,13 @@ def chunk_text_with_overlap(
 
         if end >= total_len:
             break
-        start = max(end - overlap, start + 1)
+        # Advance start cleanly to a word boundary so chunks never begin mid-word
+        candidate = max(end - overlap, start + 1)
+        if candidate > 0 and candidate < total_len and not cleaned[candidate - 1].isspace():
+            next_ws = re.search(r"\s+", cleaned[candidate:end])
+            if next_ws:
+                candidate = candidate + next_ws.end()
+        start = candidate
 
     return chunks
 
