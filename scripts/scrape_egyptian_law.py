@@ -153,6 +153,87 @@ DEFAULT_SOURCES: List[Dict[str, Any]] = [
         },
     },
     {
+        "slug": "egypt_unified_building_law_119_2008",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%A8%D9%86%D8%A7%D8%A1_%D8%A7%D9%84%D9%85%D9%88%D8%AD%D8%AF_119_%D9%84%D8%B3%D9%86%D8%A9_2008_(%D9%85%D8%B5%D8%B1)",
+        "metadata": {
+            "law_name": "قانون البناء الموحد المصري",
+            "law_number": "119 لسنة 2008",
+        },
+    },
+    {
+        "slug": "egypt_rent_law_49_1977",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_49_%D9%84%D8%B3%D9%86%D8%A9_1977_%D8%A8%D8%B4%D8%A3%D9%86_%D8%A5%D9%8A%D8%AC%D8%A7%D8%B1_%D8%A7%D9%84%D8%A3%D9%85%D8%A7%D9%83%D9%86/_%D9%85%D8%B5%D8%B1",
+        "metadata": {
+            "law_name": "قانون تأجير وبيع الأماكن وتنظيم العلاقة بين المؤجر والمستأجر",
+            "law_number": "49 لسنة 1977",
+        },
+    },
+    {
+        "slug": "egypt_state_council_judicial",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%86%D8%B5%D9%88%D8%B5_%D9%82%D8%A7%D9%86%D9%88%D9%86_%D9%85%D8%AC%D9%84%D8%B3_%D8%A7%D9%84%D8%AF%D9%88%D9%84%D8%A9_(%D9%85%D8%B5%D8%B1)/%D8%A7%D9%84%D9%82%D8%B3%D9%85_%D8%A7%D9%84%D9%82%D8%B6%D8%A7%D8%A6%D9%8A",
+        "metadata": {
+            "law_name": "قانون مجلس الدولة المصري (القسم القضائي)",
+            "law_number": "47 لسنة 1972",
+        },
+    },
+    {
+        "slug": "egypt_state_council_members",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%86%D8%B5%D9%88%D8%B5_%D9%82%D8%A7%D9%86%D9%88%D9%86_%D9%85%D8%AC%D9%84%D8%B3_%D8%A7%D9%84%D8%AF%D9%88%D9%84%D8%A9_(%D9%85%D8%B5%D8%B1)/%D9%81%D9%8A_%D9%86%D8%B8%D8%A7%D9%85_%D8%A3%D8%B9%D8%B6%D8%A7%D8%A1_%D9%85%D8%AC%D9%84%D8%B3_%D8%A7%D9%84%D8%AF%D9%88%D9%84%D8%A9",
+        "metadata": {
+            "law_name": "قانون مجلس الدولة المصري (نظام أعضاء مجلس الدولة)",
+            "law_number": "47 لسنة 1972",
+        },
+    },
+    {
+        "slug": "egypt_copyright_law_354_1954",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_354_%D9%84%D8%B3%D9%86%D8%A9_1954_-_%D9%85%D8%B5%D8%B1",
+        "metadata": {
+            "law_name": "قانون حماية حق المؤلف",
+            "law_number": "354 لسنة 1954",
+        },
+    },
+    {
+        "slug": "egypt_political_parties_law",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%A3%D8%AD%D8%B2%D8%A7%D8%A8_%D8%A7%D9%84%D8%B3%D9%8A%D8%A7%D8%B3%D9%8A%D8%A9_%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A",
+        "metadata": {
+            "law_name": "قانون الأحزاب السياسية المصري",
+            "law_number": "40 لسنة 1977",
+        },
+    },
+    {
+        "slug": "egypt_anti_fraud_law_281_1994",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%B1%D9%82%D9%85_281_%D9%84%D8%B3%D9%86%D8%A9_1994_%D8%A8%D8%B4%D8%A3%D9%86_%D9%82%D9%85%D8%B9_%D8%A7%D9%84%D8%BA%D8%B4_%D9%88%D8%A7%D9%84%D8%AA%D8%AF%D9%84%D9%8A%D8%B3_(%D9%85%D8%B5%D8%B1)",
+        "metadata": {
+            "law_name": "قانون قمع التدليس والغش",
+            "law_number": "281 لسنة 1994",
+        },
+    },
+    {
+        "slug": "egypt_emergency_law_162_1958",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%B1%D9%82%D9%85_162_%D9%84%D8%B3%D9%86%D8%A9_1958_%D8%A8%D8%B4%D8%A3%D9%86_%D8%AD%D8%A7%D9%84%D8%A9_%D8%A7%D9%84%D8%B7%D9%88%D8%A7%D8%B1%D8%A6",
+        "metadata": {
+            "law_name": "قانون حالة الطوارئ المصري",
+            "law_number": "162 لسنة 1958",
+        },
+    },
+    {
+        "slug": "egypt_protest_law_107_2013",
+        "source_type": "statute",
+        "url": "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%B1%D9%82%D9%85_107_%D9%84%D8%B3%D9%86%D8%A9_2013_%D8%A8%D8%B4%D8%A3%D9%86_%D8%A7%D9%84%D8%AA%D8%B8%D8%A7%D9%87%D8%B1_(%D9%85%D8%B5%D8%B1)",
+        "metadata": {
+            "law_name": "قانون تنظيم الحق في الاجتماعات العامة والمواكب والتظاهرات السلمية",
+            "law_number": "107 لسنة 2013",
+        },
+    },
+    {
         "slug": "scc_ruling_gift_revocation",
         "source_type": "public_case",
         "url": "https://manshurat.org/node/74572",
