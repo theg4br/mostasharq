@@ -49,11 +49,19 @@ class WebSearchService:
                 )
         return citations
 
-    async def search(self, query: str, max_results: int | None = None) -> List[Citation]:
-        """Run DuckDuckGo text search off the event loop; returns [] on any network error."""
+    async def search(
+        self,
+        query: str,
+        max_results: int | None = None,
+        timeout_seconds: float = 5.0,
+    ) -> List[Citation]:
+        """Run DuckDuckGo text search off the event loop with a strict timeout."""
         limit = max_results or self._max_results
         try:
-            return await asyncio.to_thread(self._search_sync, query, limit)
+            return await asyncio.wait_for(
+                asyncio.to_thread(self._search_sync, query, limit),
+                timeout=timeout_seconds,
+            )
         except Exception as exc:
-            logger.warning("DuckDuckGo fallback search failed: %s", exc)
+            logger.warning("DuckDuckGo fallback search failed or timed out: %s", exc)
             return []

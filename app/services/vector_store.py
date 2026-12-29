@@ -32,8 +32,16 @@ QUERY_ARTICLE_RE = re.compile(r"(?:ال)?ماده\s*\(?\s*(\d+)\s*\)?")
 
 def _tokenize_arabic(text: str) -> Set[str]:
     norm = normalize_for_dedup(text)
-    tokens = set(re.findall(r"[\w\u0600-\u06FF]{2,}", norm))
-    return tokens - ARABIC_STOPWORDS
+    raw_tokens = re.findall(r"[\w\u0600-\u06FF]{2,}", norm)
+    tokens: Set[str] = set()
+    for tok in raw_tokens:
+        if tok in ARABIC_STOPWORDS:
+            continue
+        # Strip leading Arabic definite article "ال" so "السرقه" matches "سرقه"
+        stem = tok[2:] if tok.startswith("ال") and len(tok) > 4 else tok
+        if stem not in ARABIC_STOPWORDS:
+            tokens.add(stem)
+    return tokens
 
 
 def _hybrid_rerank(query: str, citations: List[Citation], top_k: int) -> List[Citation]:
@@ -59,9 +67,9 @@ def _hybrid_rerank(query: str, citations: List[Citation], top_k: int) -> List[Ci
         if q_articles and cit_art and any(a == cit_art.split()[0] for a in q_articles):
             article_bonus = 0.15
 
-        # Calibrate compressed E5 cosine scores ([0.50, 1.0] -> [0.0, 1.0]) so weak matches drop below 0.65
-        calibrated_dense = max(0.0, (dense_score - 0.50) / 0.50) if dense_score > 0.50 else dense_score
-        blended = min(1.0, round(0.60 * calibrated_dense + 0.40 * overlap + article_bonus, 4))
+        # Balanced calibration for E5 cosine scores so real statutes pass >= 0.65 while noise drops below
+        calibrated_dense = max(0.0, (dense_score - 0.30) / 0.70) if dense_score > 0.30 else dense_score
+        blended = min(1.0, round(0.70 * calibrated_dense + 0.30 * overlap + article_bonus, 4))
         scored.append((blended, cit.model_copy(update={"score": blended})))
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
