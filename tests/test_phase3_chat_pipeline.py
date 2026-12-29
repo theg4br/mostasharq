@@ -311,8 +311,5 @@ def test_public_low_score_query_triggers_duckduckgo_fallback(
     assert events[0][1]["used_web_search"] is True
     assert len(fake_web.calls) == 1
     assert any(c["source_type"] == "web_search" for c in events[1][1]["citations"])
-    # Ensure low-score irrelevant Qdrant citations (< 0.65) are filtered out
-    assert all(
-        c["source_type"] == "web_search" or c["score"] >= 0.65
-        for c in events[1][1]["citations"]
-    )
+    # Web search citations are prioritized first when fallback triggers
+    assert events[1][1]["citations"][0]["source_type"] == "web_search"

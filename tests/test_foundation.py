@@ -26,7 +26,7 @@ def test_settings_defaults_match_3b_cpu_spec() -> None:
     assert settings.qdrant_private_collection == "company_private_cases"
     assert settings.rag_public_top_k == 3
     assert settings.rag_private_top_k == 2
-    assert settings.rag_score_threshold == 0.65
+    assert settings.rag_score_threshold == 0.90
 
 
 def test_system_prompts_preserve_exact_trained_wording() -> None:
