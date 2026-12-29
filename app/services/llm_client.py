@@ -31,11 +31,15 @@ class LLMClientService:
         user_prompt: str,
         max_tokens: Optional[int] = None,
         history: Optional[List[Dict[str, str]]] = None,
+        temperature: Optional[float] = None,
     ) -> Dict[str, object]:
         """Build OpenAI-compatible payload tuned for Qwen2.5-3B-Instruct on CPU."""
         resolved_max_tokens = min(
             max_tokens or self._settings.llm_max_tokens,
             2048,
+        )
+        resolved_temperature = (
+            self._settings.llm_temperature if temperature is None else temperature
         )
         messages: List[Dict[str, str]] = [
             {"role": "system", "content": system_prompt},
@@ -52,7 +56,7 @@ class LLMClientService:
             "model": self._settings.llm_model_name,
             "messages": messages,
             "max_tokens": resolved_max_tokens,
-            "temperature": self._settings.llm_temperature,
+            "temperature": resolved_temperature,
             "top_p": self._settings.llm_top_p,
             "min_p": self._settings.llm_min_p,
             "repeat_penalty": self._settings.llm_repeat_penalty,
@@ -67,6 +71,7 @@ class LLMClientService:
         user_prompt: str,
         max_tokens: Optional[int] = None,
         history: Optional[List[Dict[str, str]]] = None,
+        temperature: Optional[float] = None,
     ) -> AsyncIterator[str]:
         """Stream text tokens from llama-server /v1/chat/completions."""
         url = f"{self._base_url}/v1/chat/completions"
@@ -75,6 +80,7 @@ class LLMClientService:
             user_prompt=user_prompt,
             max_tokens=max_tokens,
             history=history,
+            temperature=temperature,
         )
 
         if self._external_client is not None:

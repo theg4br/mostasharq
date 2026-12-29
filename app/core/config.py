@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     llm_model_name: str = "Qwen2.5-3B-Instruct.Q4_K_M.gguf"
     llm_max_tokens: int = Field(default=1024, ge=64, le=2048)
     llm_temperature: float = Field(default=0.25, ge=0.0, le=2.0)
+    llm_formal_temperature: float = Field(default=0.15, ge=0.0, le=2.0)
     llm_top_p: float = Field(default=0.9, ge=0.0, le=1.0)
     llm_min_p: float = Field(default=0.05, ge=0.0, le=1.0)
     llm_repeat_penalty: float = Field(default=1.12, ge=1.0, le=2.0)
@@ -59,10 +60,13 @@ class Settings(BaseSettings):
     embedding_dim: int = Field(default=384, gt=0)
     preload_embedding_model: bool = True
 
-    # Retrieval & Fallback
+    # Retrieval, Grounding Harness & Fallback
     rag_public_top_k: int = Field(default=3, ge=1, le=20)
     rag_private_top_k: int = Field(default=2, ge=1, le=20)
     rag_score_threshold: float = Field(default=0.90, ge=0.0, le=1.0)
+    rag_high_confidence_threshold: float = Field(default=0.78, ge=0.0, le=1.0)
+    rag_max_context_chars: int = Field(default=2800, ge=800, le=8000)
+    strict_grounding_abstention: bool = True
     web_search_max_results: int = Field(default=4, ge=1, le=10)
 
     # Optional Redis Cache

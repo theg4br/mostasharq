@@ -1,7 +1,8 @@
-"""Core chat pipeline coordinating guardrail, cache, RAG, fallback, citation injection, and LLM stream."""
+"""Core chat pipeline coordinating guardrail, cache, RAG harness, fallback, verification, and LLM stream."""
 
 from __future__ import annotations
 
+import inspect
 import logging
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
@@ -12,6 +13,14 @@ from app.core.config import (
 )
 from app.core.schemas import ChatMetadata, ChatRequest, Citation
 from app.services.cache import CacheService
+from app.services.harness import (
+    audit_grounding,
+    build_no_evidence_reply,
+    contextualize_query,
+    expand_legal_query,
+    format_grounded_evidence,
+    merge_and_rank_citations,
+)
 from app.services.llm_client import LLMClientService
 from app.services.router import QueryRouterService, ResolvedMode
 from app.services.vector_store import VectorStoreService
@@ -19,9 +28,9 @@ from app.services.web_search import WebSearchService
 
 logger = logging.getLogger(__name__)
 
-# Allow richer grounded legal context (~700-800 Arabic tokens) including statutes + real court cases
-MAX_CONTEXT_CHARS = 2400
-MAX_PER_CITATION_CHARS = 750
+# Allow richer grounded legal context (~800-950 Arabic tokens) including statutes + real court cases
+MAX_CONTEXT_CHARS = 2800
+MAX_PER_CITATION_CHARS = 800
 
 SSEEvent = Tuple[str, Dict[str, Any]]
 
@@ -38,31 +47,22 @@ def format_legal_context(
     max_chars: int = MAX_CONTEXT_CHARS,
     max_per_citation: int = MAX_PER_CITATION_CHARS,
 ) -> str:
-    """Format verbatim legal citations as compact numbered blocks for grounded 3B reasoning."""
-    if not citations:
-        return "لا توجد نصوص قانونية أو أحكام مرفقة مطابقة لهذا السؤال في قاعدة البيانات الحالية."
-
-    blocks: List[str] = []
-    used = 0
-    for idx, citation in enumerate(citations, start=1):
-        excerpt = citation.text.strip()
-        if len(excerpt) > max_per_citation:
-            excerpt = excerpt[:max_per_citation].rsplit(" ", 1)[0] + "..."
-        block = f"[سند {idx} | {citation.title}]\n{excerpt}"
-        if used + len(block) > max_chars and blocks:
-            break
-        blocks.append(block)
-        used += len(block) + 2
-    return "\n\n---\n\n".join(blocks)
+    """Format authority-labeled, sentence-truncated legal citations with verified facts header."""
+    return format_grounded_evidence(
+        citations=citations,
+        max_chars=max_chars,
+        max_per_citation=max_per_citation,
+    )
 
 
 def build_structured_user_prompt(
     query: str,
     citations: List[Citation],
     mode: ResolvedMode,
+    max_context_chars: int = MAX_CONTEXT_CHARS,
 ) -> str:
-    """Build a natural, grounded prompt that lets the 3B model answer freely without rigid templates."""
-    context_block = format_legal_context(citations)
+    """Build a natural, grounded prompt with verified reference anchors for the 3B model."""
+    context_block = format_legal_context(citations, max_chars=max_context_chars)
 
     if not citations:
         grounding_rule = (
@@ -71,7 +71,8 @@ def build_structured_user_prompt(
         )
     else:
         grounding_rule = (
-            "اعتمد في إجابتك على السند القانوني المرفق فقط، ولا تخترع وقائع أو قضايا أو أرقام مواد غير موجودة."
+            "اعتمد في إجابتك على السند القانوني المرفق فقط، والتزم بأرقام المواد والأحكام الواردة فيه حرفياً، "
+            "ولا تخترع وقائع أو قضايا أو أرقام مواد غير موجودة."
         )
 
     style_hint = (
@@ -89,7 +90,7 @@ def build_structured_user_prompt(
 
 
 class ChatPipeline:
-    """Coordinates guardrail -> cache -> RAG -> web fallback -> citation injection -> LLM stream."""
+    """Coordinates guardrail -> cache -> retrieval harness -> citation injection -> LLM stream -> audit."""
 
     def __init__(
         self,
@@ -106,6 +107,9 @@ class ChatPipeline:
         self._web_search = web_search
         self._llm = llm_client
         self._cache = cache_service
+        self._llm_accepts_temperature = (
+            "temperature" in inspect.signature(llm_client.stream_chat).parameters
+        )
 
     async def stream_response(self, request: ChatRequest) -> AsyncIterator[SSEEvent]:
         """Yield `(event_name, data_dict)` pairs for Server-Sent Events streaming."""
@@ -171,37 +175,45 @@ class ChatPipeline:
                 yield ("done", {"finish_reason": "cache_hit"})
                 return
 
-        # 3. Hybrid Qdrant Retrieval (public top_k=3 + tenant-isolated private top_k=2)
+        history_dicts = (
+            [{"role": m.role, "content": m.content} for m in request.history]
+            if request.history
+            else None
+        )
+
+        # 3. Deterministic Retrieval Harness: multi-turn contextualization + colloquial->MSA expansion
+        contextual_query = contextualize_query(request.query, history=history_dicts)
+        retrieval_query = expand_legal_query(contextual_query)
+
         raw_citations, best_score = self._vector_store.search_all(
-            query=request.query,
+            query=retrieval_query,
             company_id=request.company_id,
             public_top_k=self._settings.rag_public_top_k,
             private_top_k=self._settings.rag_private_top_k,
         )
 
-        # Keep solid Qdrant citations (>= min_qdrant_floor) separate from the web-search trigger threshold
         threshold = self._settings.rag_score_threshold
         min_qdrant_floor = min(threshold, 0.65)
-        citations = [
-            c
-            for c in raw_citations
-            if c.source_type.value == "private_case" or c.score >= min_qdrant_floor
-        ]
 
-        # 4. Web-Search-First Priority for Public Queries (privacy-safe: disabled by default for company_id)
+        # 4. Web Search Fallback for Public Queries (privacy-safe: disabled by default for company_id)
+        web_citations: List[Citation] = []
         used_web_search = False
         if request.allow_web_search and best_score < threshold:
             web_citations = await self._web_search.search(
-                request.query,
+                contextual_query,
                 max_results=self._settings.web_search_max_results,
             )
             if web_citations:
                 used_web_search = True
-                private_only = [c for c in citations if c.source_type.value == "private_case"]
-                supporting_public = [
-                    c for c in raw_citations if c.source_type.value != "private_case" and c.score >= min_qdrant_floor
-                ][:2]
-                citations = private_only + web_citations + supporting_public
+
+        # Deduplicate and rank merged evidence so authority beats noise
+        citations = merge_and_rank_citations(
+            qdrant_citations=raw_citations,
+            web_citations=web_citations,
+            best_qdrant_score=best_score,
+            high_confidence_threshold=self._settings.rag_high_confidence_threshold,
+            min_qdrant_floor=min_qdrant_floor,
+        )
 
         # 5. Instant Citation Injection (<1s before llama-server starts generating)
         serialized_citations = [c.model_dump(mode="json") for c in citations]
@@ -216,27 +228,38 @@ class ChatPipeline:
         yield ("metadata", meta.model_dump())
         yield ("citations", {"citations": serialized_citations})
 
+        # 5b. Zero-Evidence Safe Abstention (prevent 3B hallucination when no evidence exists)
+        if not citations and self._settings.strict_grounding_abstention:
+            yield ("token", {"delta": build_no_evidence_reply(decision.mode)})
+            yield ("verification", {"grounded": True, "cited_articles": [], "verified_articles": [], "unverified_articles": [], "warning_note": None})
+            yield ("done", {"finish_reason": "no_evidence"})
+            return
+
         # 6. Structured Prompt Skeleton & Streaming from llama-server
         system_prompt = get_system_prompt(decision.mode)
         user_prompt = build_structured_user_prompt(
             query=request.query,
             citations=citations,
             mode=decision.mode,
+            max_context_chars=self._settings.rag_max_context_chars,
         )
 
-        history_dicts = (
-            [{"role": m.role, "content": m.content} for m in request.history]
-            if request.history
-            else None
-        )
+        llm_kwargs: Dict[str, Any] = {
+            "system_prompt": system_prompt,
+            "user_prompt": user_prompt,
+            "max_tokens": request.max_tokens,
+            "history": history_dicts,
+        }
+        if self._llm_accepts_temperature:
+            llm_kwargs["temperature"] = (
+                self._settings.llm_formal_temperature
+                if decision.mode == "legal_irac"
+                else self._settings.llm_temperature
+            )
+
         collected_tokens: List[str] = []
         try:
-            async for delta in self._llm.stream_chat(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                max_tokens=request.max_tokens,
-                history=history_dicts,
-            ):
+            async for delta in self._llm.stream_chat(**llm_kwargs):
                 collected_tokens.append(delta)
                 yield ("token", {"delta": delta})
         except Exception as exc:
@@ -248,9 +271,23 @@ class ChatPipeline:
             yield ("done", {"finish_reason": "error"})
             return
 
-        # 7. Store completed public response in Redis cache
+        # 7. Post-Generation Grounding Audit (flag any unverified article citations)
         full_answer = "".join(collected_tokens).strip()
-        if cache_key and full_answer and self._cache is not None and self._cache.enabled:
+        audit = audit_grounding(full_answer, citations, mode=decision.mode)
+        if audit.warning_note:
+            yield ("token", {"delta": audit.warning_note})
+            full_answer = f"{full_answer}{audit.warning_note}"
+
+        yield ("verification", audit.to_dict())
+
+        # 8. Store completed grounded public response in Redis cache
+        if (
+            cache_key
+            and full_answer
+            and audit.grounded
+            and self._cache is not None
+            and self._cache.enabled
+        ):
             await self._cache.set(
                 cache_key,
                 {
