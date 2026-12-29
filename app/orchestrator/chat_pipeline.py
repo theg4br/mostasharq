@@ -219,7 +219,7 @@ class ChatPipeline:
         )
         if should_search_web:
             web_citations = await self._web_search.search(
-                f"{contextual_query} القانون المصري",
+                contextual_query,
                 max_results=self._settings.web_search_max_results,
             )
             if web_citations:

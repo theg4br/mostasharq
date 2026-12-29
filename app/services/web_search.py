@@ -32,16 +32,30 @@ class WebSearchService:
         search_query = self._build_legal_query(query)
         citations: List[Citation] = []
         with DDGS() as ddgs:
-            results = ddgs.text(
-                search_query,
-                region="eg-ar",
-                safesearch="off",
-                max_results=max_results,
-            )
+            results = None
+            for backend in ("google", "auto"):
+                try:
+                    results = list(
+                        ddgs.text(
+                            search_query,
+                            region="eg-ar",
+                            safesearch="off",
+                            backend=backend,
+                            max_results=max_results,
+                        )
+                        or []
+                    )
+                    if results:
+                        break
+                except Exception as exc:
+                    logger.debug("Search backend '%s' failed: %s", backend, exc)
+                    continue
             for item in results or []:
                 title = " ".join(str(item.get("title") or "نتيجة بحث قانوني").split())
                 body = " ".join(str(item.get("body") or item.get("snippet") or "").split())
                 href = str(item.get("href") or item.get("link") or "").strip()
+                if href.startswith("/"):
+                    href = ""
                 if not body:
                     continue
                 domain_bonus = score_web_domain(href)
@@ -62,7 +76,7 @@ class WebSearchService:
         self,
         query: str,
         max_results: int | None = None,
-        timeout_seconds: float = 8.0,
+        timeout_seconds: float = 15.0,
     ) -> List[Citation]:
         """Run DuckDuckGo text search off the event loop with a strict timeout."""
         limit = max_results or self._max_results
