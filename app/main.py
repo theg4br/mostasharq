@@ -11,6 +11,7 @@ from app.api.routes_documents import router as documents_router
 from app.api.routes_health import router as health_router
 from app.api.routes_ui import router as ui_router
 from app.core.config import Settings, get_settings
+from app.core.security import APISecurityMiddleware
 from app.orchestrator.chat_pipeline import ChatPipeline
 from app.services.cache import CacheService
 from app.services.document_parser import DocumentParserService
@@ -119,6 +120,11 @@ def create_app(
     application.include_router(health_router)
     application.include_router(documents_router)
     application.include_router(chat_router)
+    application.add_middleware(
+        APISecurityMiddleware,
+        api_key=app_settings.api_key,
+        rate_limit_per_minute=app_settings.rate_limit_per_minute,
+    )
     return application
 
 

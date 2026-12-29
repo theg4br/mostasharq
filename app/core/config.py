@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     web_search_max_results: int = Field(default=6, ge=1, le=10)
     serper_api_key: Optional[str] = None
 
+    # Optional API Security
+    api_key: Optional[str] = None
+    rate_limit_per_minute: int = Field(default=60, ge=0)
+
     # Optional Redis Cache
     enable_redis_cache: bool = True
     redis_url: str = "redis://localhost:6379/0"
