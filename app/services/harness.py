@@ -49,18 +49,19 @@ COLLOQUIAL_LEGAL_EXPANSIONS: Sequence[Tuple[re.Pattern[str], str]] = (
 
 # Trusted Egyptian legal & official domains for web search ranking
 TRUSTED_LEGAL_DOMAINS: Dict[str, float] = {
-    "manshurat.org": 0.25,
-    "cc.gov.eg": 0.25,
-    "egypt.gov.eg": 0.22,
-    "moj.gov.eg": 0.22,
-    "parliament.gov.eg": 0.20,
-    "eastlaws.com": 0.18,
-    "mohamah.net": 0.14,
-    "ahram.org.eg": 0.10,
-    "youm7.com": 0.08,
-    "masrawy.com": 0.08,
-    "elwatannews.com": 0.06,
-    "almasryalyoum.com": 0.06,
+    "manshurat.org": 0.28,
+    "cc.gov.eg": 0.28,
+    "egyls.com": 0.26,
+    "egypt.gov.eg": 0.24,
+    "moj.gov.eg": 0.24,
+    "parliament.gov.eg": 0.22,
+    "eastlaws.com": 0.20,
+    "mohamah.net": 0.16,
+    "youm7.com": 0.14,
+    "ahram.org.eg": 0.12,
+    "masrawy.com": 0.10,
+    "elwatannews.com": 0.08,
+    "almasryalyoum.com": 0.08,
 }
 
 AUTHORITY_LABELS: Dict[SourceType, str] = {
