@@ -23,6 +23,7 @@ htmlcov/
 # Local datasets
 /data/raw/
 /data/processed/
+/data/finetune/*.jsonl
 
 # Model weights and checkpoints
 /models/
