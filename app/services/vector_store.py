@@ -313,10 +313,11 @@ class VectorStoreService:
                 ]
             )
             try:
+                # Scroll enough candidates across all Egyptian laws sharing the same article number
                 points, _ = self._client.scroll(
                     collection_name=self._public_collection,
                     scroll_filter=art_filter,
-                    limit=limit,
+                    limit=max(limit * 8, 32),
                     with_payload=True,
                     with_vectors=False,
                 )
@@ -324,10 +325,16 @@ class VectorStoreService:
                 continue
 
             for cit in self._points_to_citations(points):
+                title_tokens = _tokenize_arabic(cit.title)
                 doc_tokens = _tokenize_arabic(f"{cit.title} {cit.text}")
-                overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) if q_tokens else 0.0
-                # Score exact article matches high when law/topic tokens also overlap
-                score = min(1.0, round(0.84 + 0.16 * overlap, 4))
+                title_overlap = (
+                    len(q_tokens & title_tokens) / max(len(q_tokens), 1)
+                ) if q_tokens else 0.0
+                doc_overlap = (
+                    len(q_tokens & doc_tokens) / max(len(q_tokens), 1)
+                ) if q_tokens else 0.0
+                # Strongly favor matching law name + article over unrelated laws with the same article number
+                score = min(1.0, round(0.76 + 0.16 * title_overlap + 0.08 * doc_overlap, 4))
                 exact_hits.append(cit.model_copy(update={"score": score}))
 
         exact_hits.sort(key=lambda c: c.score, reverse=True)

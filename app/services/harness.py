@@ -257,7 +257,7 @@ def format_grounded_evidence(
     max_chars: int = 2800,
     max_per_citation: int = 800,
 ) -> str:
-    """Format authority-labeled, sentence-truncated legal evidence blocks for 3B grounding."""
+    """Format authority-labeled, sentence-truncated legal evidence blocks aligned with trained ChatML format."""
     if not citations:
         return "لا توجد نصوص قانونية أو أحكام مرفقة مطابقة لهذا السؤال في قاعدة البيانات الحالية."
 
@@ -275,8 +275,9 @@ def format_grounded_evidence(
         used += len(block) + 5
 
     body = "\n\n---\n\n".join(blocks)
+    # Place verified references AFTER the evidence blocks so `[سند 1 | ...]` matches the fine-tuned prompt prefix
     if header:
-        return f"{header}\n\n{body}"
+        return f"{body}\n\n{header}"
     return body
 
 
