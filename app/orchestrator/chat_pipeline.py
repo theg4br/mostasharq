@@ -236,10 +236,17 @@ class ChatPipeline:
             )
         )
         if should_search_web:
-            web_citations = await self._web_search.search(
-                contextual_query,
-                max_results=self._settings.web_search_max_results,
-            )
+            if parsed.sub_queries:
+                combined_web: List[Citation] = []
+                per_sub = max(2, self._settings.web_search_max_results // len(parsed.sub_queries))
+                for sq in parsed.sub_queries[:2]:
+                    combined_web.extend(await self._web_search.search(sq, max_results=per_sub))
+                web_citations = combined_web
+            else:
+                web_citations = await self._web_search.search(
+                    contextual_query,
+                    max_results=self._settings.web_search_max_results,
+                )
             if web_citations:
                 used_web_search = True
 
