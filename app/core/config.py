@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     rag_max_context_chars: int = Field(default=2800, ge=800, le=8000)
     strict_grounding_abstention: bool = True
     web_search_max_results: int = Field(default=6, ge=1, le=10)
+    serper_api_key: Optional[str] = None
 
     # Optional Redis Cache
     enable_redis_cache: bool = True
