@@ -67,9 +67,9 @@ def _hybrid_rerank(query: str, citations: List[Citation], top_k: int) -> List[Ci
         if q_articles and cit_art and any(a == cit_art.split()[0] for a in q_articles):
             article_bonus = 0.15
 
-        # Balanced calibration for E5 cosine scores so real statutes pass >= 0.65 while noise drops below
-        calibrated_dense = max(0.0, (dense_score - 0.30) / 0.70) if dense_score > 0.30 else dense_score
-        blended = min(1.0, round(0.70 * calibrated_dense + 0.30 * overlap + article_bonus, 4))
+        # Keep dense semantic similarity intact for colloquial->MSA matching; use lexical overlap as an additive boost
+        calibrated_dense = max(0.0, (dense_score - 0.35) / 0.65) if dense_score > 0.35 else dense_score
+        blended = min(1.0, round(calibrated_dense + 0.12 * overlap + article_bonus, 4))
         scored.append((blended, cit.model_copy(update={"score": blended})))
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
