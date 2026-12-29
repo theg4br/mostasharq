@@ -31,7 +31,12 @@ class WebSearchService:
         search_query = self._build_legal_query(query)
         citations: List[Citation] = []
         with DDGS() as ddgs:
-            results = ddgs.text(search_query, region="eg-ar", max_results=max_results)
+            results = ddgs.text(
+                search_query,
+                region="eg-ar",
+                safesearch="off",
+                max_results=max_results,
+            )
             for item in results or []:
                 title = str(item.get("title") or "نتيجة بحث قانوني").strip()
                 body = str(item.get("body") or item.get("snippet") or "").strip()
