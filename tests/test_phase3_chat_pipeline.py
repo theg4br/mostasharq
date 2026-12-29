@@ -131,7 +131,7 @@ def test_router_blocks_non_legal_queries_and_detects_dialects() -> None:
     )
     assert forced.mode == "legal_irac"
 
-    identity = router.route("انت مين")
+    identity = router.route("انت مين وبتعمل ايه")
     assert identity.in_scope is True
     assert identity.direct_reply is not None
     assert "مستشارَك" in identity.direct_reply
