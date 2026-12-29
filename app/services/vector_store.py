@@ -174,6 +174,11 @@ class VectorStoreService:
                 field_name="source_type",
                 field_schema=qmodels.PayloadSchemaType.KEYWORD,
             )
+            self._client.create_payload_index(
+                collection_name=self._public_collection,
+                field_name="article_number",
+                field_schema=qmodels.PayloadSchemaType.KEYWORD,
+            )
         except Exception:
             logger.debug("Payload index creation skipped or already present.")
 
@@ -289,9 +294,50 @@ class VectorStoreService:
             )
         return citations
 
+    def _lookup_exact_articles(self, query: str, limit: int = 4) -> List[Citation]:
+        """Directly fetch exact article_number matches from Qdrant when the query cites specific articles."""
+        q_norm = normalize_for_dedup(query)
+        articles = list(dict.fromkeys(QUERY_ARTICLE_RE.findall(q_norm)))[:3]
+        if not articles:
+            return []
+
+        q_tokens = _tokenize_arabic(query)
+        exact_hits: List[Citation] = []
+        for art in articles:
+            art_filter = qmodels.Filter(
+                must=[
+                    qmodels.FieldCondition(
+                        key="article_number",
+                        match=qmodels.MatchValue(value=art),
+                    )
+                ]
+            )
+            try:
+                points, _ = self._client.scroll(
+                    collection_name=self._public_collection,
+                    scroll_filter=art_filter,
+                    limit=limit,
+                    with_payload=True,
+                    with_vectors=False,
+                )
+            except Exception:
+                continue
+
+            for cit in self._points_to_citations(points):
+                doc_tokens = _tokenize_arabic(f"{cit.title} {cit.text}")
+                overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) if q_tokens else 0.0
+                # Score exact article matches high when law/topic tokens also overlap
+                score = min(1.0, round(0.84 + 0.16 * overlap, 4))
+                exact_hits.append(cit.model_copy(update={"score": score}))
+
+        exact_hits.sort(key=lambda c: c.score, reverse=True)
+        return exact_hits[:limit]
+
     def search_public(self, query: str, top_k: int = 3) -> List[Citation]:
-        """Search public Egyptian law + surface relevant Court of Cassation / SCC precedents."""
+        """Search public Egyptian law with exact article lookup + hybrid reranking + court precedents."""
         self.ensure_collections()
+        exact_articles = self._lookup_exact_articles(query, limit=max(top_k, 3))
+
         query_vector = self._embedder.embed_query(query)
         candidate_limit = max(top_k * 4, 12)
         response = self._client.query_points(
@@ -301,7 +347,18 @@ class VectorStoreService:
             with_payload=True,
         )
         candidates = self._points_to_citations(response.points)
-        top_results = _hybrid_rerank(query, candidates, top_k=top_k)
+        dense_results = _hybrid_rerank(query, candidates, top_k=top_k)
+
+        # Merge exact article hits ahead of dense results without duplicates
+        merged: List[Citation] = []
+        seen_keys: Set[str] = set()
+        for cit in [*exact_articles, *dense_results]:
+            key = f"{cit.title}:{cit.text[:80]}"
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            merged.append(cit)
+        top_results = merged[:top_k]
 
         # Also query real Egyptian court rulings (public_case) so precedents are cited when relevant
         if not any(c.source_type == SourceType.PUBLIC_CASE for c in top_results):
