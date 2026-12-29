@@ -15,6 +15,16 @@ from app.services.harness import score_web_domain
 logger = logging.getLogger(__name__)
 
 SERPER_ENDPOINT = "https://google.serper.dev/search"
+LOW_QUALITY_DOMAINS = (
+    "facebook.com",
+    "m.facebook.com",
+    "instagram.com",
+    "tiktok.com",
+    "youtube.com",
+    "youtu.be",
+    "x.com",
+    "twitter.com",
+)
 
 
 class WebSearchService:
@@ -81,11 +91,14 @@ class WebSearchService:
                 )
             )
 
-        for item in (data.get("organic") or [])[:max_results]:
+        for item in (data.get("organic") or []):
             title = " ".join(str(item.get("title") or "نتيجة بحث قانوني").split())
             body = " ".join(str(item.get("snippet") or "").split())
             href = str(item.get("link") or "").strip()
             if not body:
+                continue
+            href_low = href.lower()
+            if any(bad in href_low for bad in LOW_QUALITY_DOMAINS):
                 continue
             domain_bonus = score_web_domain(href)
             score = min(0.90, round(0.60 + domain_bonus, 4))
@@ -98,6 +111,8 @@ class WebSearchService:
                     metadata={"source_url": href, "title": title, "provider": "serper"},
                 )
             )
+            if len(citations) >= max_results:
+                break
 
         citations.sort(key=lambda c: c.score, reverse=True)
         return citations[:max_results]
@@ -125,7 +140,12 @@ class WebSearchService:
             for tag in soup(["script", "style", "nav", "header", "footer", "aside", "noscript", "form"]):
                 tag.decompose()
             container = soup.find("article") or soup.find("main") or soup.body or soup
-            text = " ".join(container.get_text(" ", strip=True).split())
+            paras = [
+                " ".join(p.get_text(" ", strip=True).split())
+                for p in container.find_all("p")
+            ]
+            paras = [p for p in paras if len(p) >= 45]
+            text = " ".join(paras) if paras else " ".join(container.get_text(" ", strip=True).split())
             if len(text) > len(top.text) + 120:
                 enriched = top.model_copy(update={"text": text[:1400]})
                 return [enriched] + citations[1:]
