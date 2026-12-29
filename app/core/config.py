@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     llm_formal_temperature: float = Field(default=0.15, ge=0.0, le=2.0)
     llm_top_p: float = Field(default=0.9, ge=0.0, le=1.0)
     llm_min_p: float = Field(default=0.05, ge=0.0, le=1.0)
-    llm_repeat_penalty: float = Field(default=1.12, ge=1.0, le=2.0)
+    llm_repeat_penalty: float = Field(default=1.18, ge=1.0, le=2.0)
     llm_repeat_last_n: int = Field(default=128, ge=0, le=2048)
     llm_timeout_seconds: float = Field(default=120.0, gt=0.0)
 
@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     rag_public_top_k: int = Field(default=3, ge=1, le=20)
     rag_private_top_k: int = Field(default=2, ge=1, le=20)
     rag_score_threshold: float = Field(default=0.90, ge=0.0, le=1.0)
-    rag_high_confidence_threshold: float = Field(default=0.78, ge=0.0, le=1.0)
+    rag_high_confidence_threshold: float = Field(default=0.86, ge=0.0, le=1.0)
     rag_max_context_chars: int = Field(default=2800, ge=800, le=8000)
     strict_grounding_abstention: bool = True
     web_search_max_results: int = Field(default=4, ge=1, le=10)

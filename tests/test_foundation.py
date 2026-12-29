@@ -18,7 +18,7 @@ def test_settings_defaults_match_3b_cpu_spec() -> None:
     assert settings.llm_temperature == 0.25
     assert settings.llm_top_p == 0.9
     assert settings.llm_min_p == 0.05
-    assert settings.llm_repeat_penalty == 1.12
+    assert settings.llm_repeat_penalty == 1.18
     assert settings.llm_repeat_last_n == 128
     assert settings.embedding_model == "intfloat/multilingual-e5-small"
     assert settings.embedding_dim == 384
