@@ -45,6 +45,9 @@ ARTICLE_HEADER_RE = re.compile(
     r"(?m)(?:^|\n)\s*((?:ال)?مادة\s*\(?\s*[\d٠-٩]+(?:\s*مكرر(?:\s*[أبجدهوز])?)?\s*\)?\s*[:\-–]?)"
 )
 ARTICLE_NUM_RE = re.compile(r"[\d]+(?:\s*مكرر(?:\s*[أبجدهوز])?)?")
+STRUCTURAL_HEADING_RE = re.compile(
+    r"(?m)^\s*((?:الكتاب|الباب|القسم|الفصل)\s+[^\n]{2,90})$"
+)
 
 NOISE_TAGS = ("script", "style", "nav", "header", "footer", "aside", "noscript", "iframe", "form")
 # Use token boundaries so words like "padding", "reading", or "vector-toc-available" are never falsely stripped
@@ -149,6 +152,53 @@ def _build_case_header(metadata: Dict[str, Any]) -> str:
     return f"[{' | '.join(parts)}]\n" if parts else ""
 
 
+def build_law_overview_record(
+    source_type: str,
+    metadata: Dict[str, Any],
+    raw_text: str,
+    article_count: int,
+    source_url: str,
+) -> Dict[str, Any] | None:
+    """Dynamically extract a law-level overview chunk (title, article count, and chapters/books)."""
+    law_name = str(metadata.get("law_name") or "").strip()
+    if not law_name or article_count < 3:
+        return None
+
+    law_number = str(metadata.get("law_number") or "").strip()
+    headings: List[str] = []
+    seen_h: Set[str] = set()
+    for match in STRUCTURAL_HEADING_RE.finditer(raw_text):
+        h = clean_arabic_text(match.group(1))
+        if h and h not in seen_h:
+            seen_h.add(h)
+            headings.append(h)
+        if len(headings) >= 18:
+            break
+
+    title_line = f"{law_name} (رقم {law_number})" if law_number else law_name
+    lines = [
+        f"ملخص وهيكل {title_line}",
+        f"إجمالي عدد المواد المستخرجة: {article_count} مادة.",
+    ]
+    if headings:
+        lines.append("الأقسام والكتب والأبواب الرئيسية في القانون:")
+        lines.extend(f"- {h}" for h in headings)
+
+    overview_text = "\n".join(lines)
+    rec: Dict[str, Any] = {
+        "source_type": source_type,
+        "law_name": law_name,
+        "chapter": "ملخص وهيكل القانون",
+        "article_number": "ملخص وهيكل القانون",
+        "source_url": source_url,
+        "content_hash": md5_dedup_hash(overview_text),
+        "text": overview_text,
+    }
+    if source_type == "statute":
+        rec["law_number"] = law_number
+    return rec
+
+
 def process_snapshot(
     snapshot: Dict[str, Any],
     seen_hashes: Set[str],
@@ -173,6 +223,16 @@ def process_snapshot(
 
     if source_type in ("constitution", "statute"):
         articles = split_by_articles(raw_text)
+        overview_rec = build_law_overview_record(
+            source_type=source_type,
+            metadata=metadata,
+            raw_text=raw_text,
+            article_count=len(articles),
+            source_url=source_url,
+        )
+        if overview_rec is not None and overview_rec["content_hash"] not in seen_hashes:
+            seen_hashes.add(overview_rec["content_hash"])
+            records.append(overview_rec)
         for article_number, article_text in articles:
             content_hash = md5_dedup_hash(article_text)
             if content_hash in seen_hashes:
