@@ -94,9 +94,39 @@ def strip_html_noise(raw_html: str) -> str:
     return clean_arabic_text(text)
 
 
+MIN_ARTICLE_BODY_CHARS = 35
+REPEALED_STUB_RE = re.compile(
+    r"^(?:ال)?مادة\s*\(?\s*\d+(?:\s*مكرر(?:\s*[أبجدهوز])?)?\s*\)?\s*[:\-–]?\s*"
+    r"(?:ملغاة|ملغاه|ألغيت|الغيت|حذفت|محذوفة)\.?$",
+    re.I,
+)
+
+
+def _is_low_value_article(text: str) -> bool:
+    """Return True for empty stubs or bare 'repealed' placeholders that pollute RAG."""
+    stripped = (text or "").strip()
+    if len(stripped) < MIN_ARTICLE_BODY_CHARS:
+        return True
+    if REPEALED_STUB_RE.match(stripped):
+        return True
+    return False
+
+
+def _normalize_article_body(text: str) -> str:
+    """Normalize article prefix formatting so every record has clean spacing and punctuation."""
+    cleaned = clean_arabic_text(text)
+    cleaned = re.sub(
+        r"^((?:ال)?مادة\s*\(?\s*\d+(?:\s*مكرر(?:\s*[أبجدهوز])?)?\s*\)?)\s*[:\-–]?\s*",
+        r"\1: ",
+        cleaned,
+    )
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
 def md5_dedup_hash(text: str) -> str:
-    """Compute MD5 hash over aggressively normalized Arabic text."""
-    normalized = normalize_for_dedup(text)
+    """Compute MD5 hash over aggressively normalized Arabic text (punctuation-insensitive)."""
+    normalized = re.sub(r"\W+", " ", normalize_for_dedup(text)).strip()
     return hashlib.md5(normalized.encode("utf-8")).hexdigest()
 
 
@@ -234,6 +264,9 @@ def process_snapshot(
             seen_hashes.add(overview_rec["content_hash"])
             records.append(overview_rec)
         for article_number, article_text in articles:
+            article_text = _normalize_article_body(article_text)
+            if _is_low_value_article(article_text):
+                continue
             content_hash = md5_dedup_hash(article_text)
             if content_hash in seen_hashes:
                 continue
@@ -250,6 +283,9 @@ def process_snapshot(
                 )
             )
             for part_idx, chunk in enumerate(sub_chunks):
+                chunk = chunk.strip()
+                if not chunk:
+                    continue
                 rec: Dict[str, Any] = {
                     "source_type": source_type,
                     "law_name": metadata.get("law_name", ""),
