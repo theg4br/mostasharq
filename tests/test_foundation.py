@@ -13,7 +13,7 @@ from app.main import create_app
 
 def test_settings_defaults_match_3b_cpu_spec() -> None:
     settings = Settings(_env_file=None)
-    assert settings.llm_model_name == "Qwen2.5-3B-Instruct.Q4_K_M.gguf"
+    assert settings.llm_model_name == "Gemma3-4B-It.Q4_K_M.gguf"
     assert settings.llm_max_tokens == 1024
     assert settings.llm_temperature == 0.25
     assert settings.llm_top_p == 0.9

@@ -16,8 +16,11 @@ from app.core.schemas import Citation, SourceType
 from app.services.document_parser import normalize_for_dedup
 from app.services.router import ResolvedMode
 
-# Arabic article number extraction (matches "المادة 122", "مادة (315)", "مادة 45 مكرر", "للمادة 12")
-ARTICLE_NUM_RE = re.compile(r"(?:لل|ال|ب|و)?ماد[ةه]\s*(?:رقم\s*)?\(?\s*(\d{1,4})\s*\)?")
+# Arabic & English article/clause number extraction (matches "المادة 122", "مادة (315)", "Article 3", "Clause 4")
+ARTICLE_NUM_RE = re.compile(
+    r"(?:(?:لل|ال|ب|و)?ماد[ةه]\s*(?:رقم\s*)?\(?\s*(\d{1,4})\s*\)?|\b(?:article|clause|section)\s+(\d{1,4})\b)",
+    re.I,
+)
 
 # Short or anaphoric follow-up cues in Egyptian Arabic & MSA
 FOLLOWUP_CUES_RE = re.compile(
@@ -78,7 +81,7 @@ _STOPWORDS: Set[str] = {
 def extract_article_numbers(text: str) -> Set[str]:
     """Extract normalized Arabic/Latin article numbers mentioned in text."""
     norm = normalize_for_dedup(text)
-    return set(ARTICLE_NUM_RE.findall(norm))
+    return {m.group(1) or m.group(2) for m in ARTICLE_NUM_RE.finditer(norm)}
 
 
 def score_web_domain(url: str) -> float:

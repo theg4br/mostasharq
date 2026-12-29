@@ -33,7 +33,7 @@ class LLMClientService:
         history: Optional[List[Dict[str, str]]] = None,
         temperature: Optional[float] = None,
     ) -> Dict[str, object]:
-        """Build OpenAI-compatible payload tuned for Qwen2.5-3B-Instruct on CPU."""
+        """Build OpenAI-compatible payload tuned for MostasharQ (Gemma 3 4B) on CPU."""
         resolved_max_tokens = min(
             max_tokens or self._settings.llm_max_tokens,
             2048,
@@ -41,9 +41,11 @@ class LLMClientService:
         resolved_temperature = (
             self._settings.llm_temperature if temperature is None else temperature
         )
-        messages: List[Dict[str, str]] = [
-            {"role": "system", "content": system_prompt},
-        ]
+        is_gemma = "gemma" in self._settings.llm_model_name.lower()
+        messages: List[Dict[str, str]] = []
+        if not is_gemma and system_prompt.strip():
+            messages.append({"role": "system", "content": system_prompt})
+
         if history:
             # Keep last 4 turns trimmed to fit comfortably within -c 4096
             for msg in history[-4:]:
@@ -51,7 +53,25 @@ class LLMClientService:
                 role = str(msg.get("role") or "")
                 if role in ("user", "assistant") and content:
                     messages.append({"role": role, "content": content[:600]})
-        messages.append({"role": "user", "content": user_prompt})
+
+        if is_gemma and system_prompt.strip():
+            # Fold system instruction into the first user turn to match Gemma 3 fine-tuning format
+            first_user_idx = next(
+                (idx for idx, m in enumerate(messages) if m["role"] == "user"),
+                None,
+            )
+            if first_user_idx is not None:
+                messages[first_user_idx] = {
+                    "role": "user",
+                    "content": f"{system_prompt.strip()}\n\n{messages[first_user_idx]['content']}",
+                }
+                messages.append({"role": "user", "content": user_prompt})
+            else:
+                messages.append(
+                    {"role": "user", "content": f"{system_prompt.strip()}\n\n{user_prompt}"}
+                )
+        else:
+            messages.append({"role": "user", "content": user_prompt})
         return {
             "model": self._settings.llm_model_name,
             "messages": messages,

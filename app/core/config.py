@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # llama-server (OpenAI-compatible CPU server)
     llm_base_url: str = "http://localhost:8080"
-    llm_model_name: str = "Qwen2.5-3B-Instruct.Q4_K_M.gguf"
+    llm_model_name: str = "Gemma3-4B-It.Q4_K_M.gguf"
     llm_max_tokens: int = Field(default=1024, ge=64, le=2048)
     llm_temperature: float = Field(default=0.25, ge=0.0, le=2.0)
     llm_formal_temperature: float = Field(default=0.15, ge=0.0, le=2.0)
