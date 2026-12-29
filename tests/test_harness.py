@@ -259,3 +259,29 @@ def test_llm_client_supports_formal_temperature_override() -> None:
     client = LLMClientService(settings=settings)
     formal_payload = client.build_payload("sys", "usr", temperature=settings.llm_formal_temperature)
     assert formal_payload["temperature"] == 0.15
+
+
+def test_hybrid_rerank_ranks_actual_theft_article_above_unrelated_murder_article() -> None:
+    from app.services.vector_store import _hybrid_rerank
+
+    unrelated_thuggery = Citation(
+        source_type=SourceType.STATUTE,
+        title="قانون العقوبات المصري - مادة 375 مكرر",
+        text="تكون العقوبة الإعدام إذا اقترنت بجناية القتل العمد.",
+        score=0.88,
+        metadata={"article_number": "375 مكرر"},
+    )
+    actual_theft = Citation(
+        source_type=SourceType.STATUTE,
+        title="قانون العقوبات المصري - مادة 314",
+        text="يعاقب بالسجن المشدد من ارتكب سرقة بإكراه.",
+        score=0.86,
+        metadata={"article_number": "314"},
+    )
+
+    ranked = _hybrid_rerank(
+        expand_legal_query("عايز اعرف عقوبه السرقه العمد في القانون المصري"),
+        [unrelated_thuggery, actual_theft],
+        top_k=2,
+    )
+    assert ranked[0].metadata["article_number"] == "314"
