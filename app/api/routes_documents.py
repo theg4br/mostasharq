@@ -73,3 +73,50 @@ async def upload_company_document(
         doc_type=resolved_type,
         chunks_indexed=chunks_indexed,
     )
+
+
+@router.get("/company/{company_id}/documents")
+async def list_company_documents(company_id: str, request: Request) -> dict:
+    """List all indexed documents belonging strictly to company_id."""
+    clean_company_id = company_id.strip()
+    if not clean_company_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="company_id must not be empty.",
+        )
+    vector_store: VectorStoreService = request.app.state.vector_store
+    documents = vector_store.list_private_documents(clean_company_id)
+    return {
+        "company_id": clean_company_id,
+        "count": len(documents),
+        "documents": documents,
+    }
+
+
+@router.delete("/company/{company_id}/documents/{doc_title:path}")
+async def delete_company_document(
+    company_id: str,
+    doc_title: str,
+    request: Request,
+) -> dict:
+    """Delete a single company document and all of its chunks from Qdrant."""
+    clean_company_id = company_id.strip()
+    clean_title = doc_title.strip()
+    if not clean_company_id or not clean_title:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="company_id and doc_title must not be empty.",
+        )
+    vector_store: VectorStoreService = request.app.state.vector_store
+    deleted = vector_store.delete_private_document(clean_company_id, clean_title)
+    if deleted == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document '{clean_title}' not found for company '{clean_company_id}'.",
+        )
+    return {
+        "company_id": clean_company_id,
+        "doc_title": clean_title,
+        "chunks_deleted": deleted,
+        "status": "deleted",
+    }
