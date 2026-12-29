@@ -9,6 +9,7 @@ from typing import List
 from ddgs import DDGS
 
 from app.core.schemas import Citation, SourceType
+from app.services.harness import score_web_domain
 
 logger = logging.getLogger(__name__)
 
@@ -38,20 +39,23 @@ class WebSearchService:
                 max_results=max_results,
             )
             for item in results or []:
-                title = str(item.get("title") or "نتيجة بحث قانوني").strip()
-                body = str(item.get("body") or item.get("snippet") or "").strip()
+                title = " ".join(str(item.get("title") or "نتيجة بحث قانوني").split())
+                body = " ".join(str(item.get("body") or item.get("snippet") or "").split())
                 href = str(item.get("href") or item.get("link") or "").strip()
                 if not body:
                     continue
+                domain_bonus = score_web_domain(href)
+                score = min(0.85, round(0.50 + domain_bonus, 4))
                 citations.append(
                     Citation(
                         source_type=SourceType.WEB_SEARCH,
                         title=title,
                         text=body,
-                        score=0.5,
+                        score=score,
                         metadata={"source_url": href, "title": title},
                     )
                 )
+        citations.sort(key=lambda c: c.score, reverse=True)
         return citations
 
     async def search(
