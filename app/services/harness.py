@@ -172,7 +172,7 @@ def merge_and_rank_citations(
     qdrant_citations: Sequence[Citation],
     web_citations: Sequence[Citation],
     best_qdrant_score: float,
-    high_confidence_threshold: float = 0.78,
+    high_confidence_threshold: float = 0.86,
     min_qdrant_floor: float = 0.65,
     max_total: int = 6,
 ) -> List[Citation]:

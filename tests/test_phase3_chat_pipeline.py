@@ -147,7 +147,7 @@ def test_llm_client_payload_uses_cpu_tuned_defaults() -> None:
     assert payload["temperature"] == 0.25
     assert payload["top_p"] == 0.9
     assert payload["min_p"] == 0.05
-    assert payload["repeat_penalty"] == 1.12
+    assert payload["repeat_penalty"] == 1.18
     assert payload["repeat_last_n"] == 128
     assert payload["stream"] is True
     assert payload["cache_prompt"] is True
