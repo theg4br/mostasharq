@@ -1,24 +1,32 @@
-"""Free DuckDuckGo web search fallback for low-confidence public legal queries."""
+"""Web search service: Serper.dev (Google Egypt) with free DuckDuckGo fallback."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from typing import List
+from typing import List, Optional
 
 from ddgs import DDGS
+import httpx
 
 from app.core.schemas import Citation, SourceType
 from app.services.harness import score_web_domain
 
 logger = logging.getLogger(__name__)
 
+SERPER_ENDPOINT = "https://google.serper.dev/search"
+
 
 class WebSearchService:
-    """Async wrapper over duckduckgo-search with zero API key requirements."""
+    """Async legal web search preferring Serper.dev (Google Egypt gl=eg, hl=ar)."""
 
-    def __init__(self, max_results: int = 3) -> None:
+    def __init__(
+        self,
+        max_results: int = 6,
+        serper_api_key: Optional[str] = None,
+    ) -> None:
         self._max_results = max_results
+        self._serper_api_key = (serper_api_key or "").strip() or None
 
     @staticmethod
     def _build_legal_query(query: str) -> str:
@@ -27,6 +35,72 @@ class WebSearchService:
         if "مصر" in clean or "المصري" in clean or "egypt" in clean.lower():
             return clean
         return f"{clean} في القانون المصري"
+
+    async def _search_serper(
+        self,
+        query: str,
+        max_results: int,
+        timeout_seconds: float,
+    ) -> List[Citation]:
+        if not self._serper_api_key:
+            return []
+        search_query = self._build_legal_query(query)
+        payload = {
+            "q": search_query,
+            "gl": "eg",
+            "hl": "ar",
+            "num": max_results,
+        }
+        headers = {
+            "X-API-KEY": self._serper_api_key,
+            "Content-Type": "application/json",
+        }
+        async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+            resp = await client.post(SERPER_ENDPOINT, json=payload, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+
+        citations: List[Citation] = []
+        # Prepend Google's featured answerBox if present
+        answer_box = data.get("answerBox") or {}
+        box_snippet = " ".join(
+            str(answer_box.get("answer") or answer_box.get("snippet") or "").split()
+        )
+        if box_snippet:
+            box_title = " ".join(
+                str(answer_box.get("title") or "ملخص Google").split()
+            )
+            box_link = str(answer_box.get("link") or "").strip()
+            citations.append(
+                Citation(
+                    source_type=SourceType.WEB_SEARCH,
+                    title=box_title,
+                    text=box_snippet,
+                    score=0.92,
+                    metadata={"source_url": box_link, "title": box_title, "provider": "serper"},
+                )
+            )
+
+        for item in (data.get("organic") or [])[:max_results]:
+            title = " ".join(str(item.get("title") or "نتيجة بحث قانوني").split())
+            body = " ".join(str(item.get("snippet") or "").split())
+            href = str(item.get("link") or "").strip()
+            if not body:
+                continue
+            domain_bonus = score_web_domain(href)
+            score = min(0.90, round(0.60 + domain_bonus, 4))
+            citations.append(
+                Citation(
+                    source_type=SourceType.WEB_SEARCH,
+                    title=title,
+                    text=body,
+                    score=score,
+                    metadata={"source_url": href, "title": title, "provider": "serper"},
+                )
+            )
+
+        citations.sort(key=lambda c: c.score, reverse=True)
+        return citations[:max_results]
 
     def _search_sync(self, query: str, max_results: int) -> List[Citation]:
         search_query = self._build_legal_query(query)
@@ -66,7 +140,7 @@ class WebSearchService:
                         title=title,
                         text=body,
                         score=score,
-                        metadata={"source_url": href, "title": title},
+                        metadata={"source_url": href, "title": title, "provider": "ddgs"},
                     )
                 )
         citations.sort(key=lambda c: c.score, reverse=True)
@@ -78,8 +152,16 @@ class WebSearchService:
         max_results: int | None = None,
         timeout_seconds: float = 15.0,
     ) -> List[Citation]:
-        """Run DuckDuckGo text search off the event loop with a strict timeout."""
+        """Search Google Egypt via Serper.dev when configured, falling back to ddgs."""
         limit = max_results or self._max_results
+        if self._serper_api_key:
+            try:
+                hits = await self._search_serper(query, limit, timeout_seconds)
+                if hits:
+                    return hits
+            except Exception as exc:
+                logger.warning("Serper search failed, falling back to ddgs: %s", exc)
+
         try:
             return await asyncio.wait_for(
                 asyncio.to_thread(self._search_sync, query, limit),

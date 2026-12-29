@@ -55,7 +55,8 @@ def create_app(
     resolved_parser = document_parser or DocumentParserService()
     resolved_router = router_service or QueryRouterService()
     resolved_web_search = web_search or WebSearchService(
-        max_results=app_settings.web_search_max_results
+        max_results=app_settings.web_search_max_results,
+        serper_api_key=app_settings.serper_api_key,
     )
     resolved_llm = llm_client or LLMClientService(settings=app_settings)
     resolved_cache = cache_service or CacheService(
