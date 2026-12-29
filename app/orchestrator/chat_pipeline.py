@@ -14,7 +14,7 @@ from app.core.schemas import ChatMetadata, ChatRequest, Citation
 from app.services.cache import CacheService
 from app.services.llm_client import LLMClientService
 from app.services.router import QueryRouterService, ResolvedMode
-from app.services.vector_store import VectorStoreService
+from app.services.vector_store import VectorStoreService, _tokenize_arabic
 from app.services.web_search import WebSearchService
 
 logger = logging.getLogger(__name__)
@@ -187,17 +187,35 @@ class ChatPipeline:
             if c.source_type.value == "private_case" or c.score >= threshold
         ]
 
-        # 4. Privacy-Safe DuckDuckGo Fallback
-        # Trigger ONLY when allow_web_search=True AND best Qdrant score < RAG_SCORE_THRESHOLD (0.65)
+        # 4. Privacy-Safe DuckDuckGo Fallback & Cross-Source Relevance Selection
+        # Trigger when allow_web_search=True AND either Qdrant score < threshold OR
+        # public Qdrant hits have low lexical coverage (< 0.45) indicating a statute not yet in Qdrant.
         used_web_search = False
-        if request.allow_web_search and best_score < threshold:
+        q_tokens = _tokenize_arabic(request.query)
+        best_qdrant_overlap = 0.0
+        if q_tokens and citations:
+            best_qdrant_overlap = max(
+                len(q_tokens & _tokenize_arabic(f"{c.title} {c.text}")) / max(len(q_tokens), 1)
+                for c in citations
+            )
+
+        needs_web_fallback = request.allow_web_search and (
+            best_score < threshold
+            or (request.company_id is None and best_score < 0.86 and best_qdrant_overlap < 0.45)
+        )
+        if needs_web_fallback:
             web_citations = await self._web_search.search(
                 request.query,
                 max_results=self._settings.web_search_max_results,
             )
             if web_citations:
                 used_web_search = True
-                citations.extend(web_citations)
+                if best_score < threshold or best_qdrant_overlap < 0.45:
+                    # Prefer web citations when Qdrant lacks the target statute
+                    private_only = [c for c in citations if c.source_type.value == "private_case"]
+                    citations = private_only + web_citations
+                else:
+                    citations.extend(web_citations)
 
         # 5. Instant Citation Injection (<1s before llama-server starts generating)
         serialized_citations = [c.model_dump(mode="json") for c in citations]
