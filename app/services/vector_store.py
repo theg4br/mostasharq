@@ -20,9 +20,12 @@ UUID_NAMESPACE = uuid.UUID("8f5c7a24-6d44-4c62-9f4e-9810c54d11a1")
 
 ARABIC_STOPWORDS = {
     "في", "من", "الي", "على", "علي", "عن", "مع", "ما", "هو", "هي", "هم",
-    "هذا", "هذه", "ذلك", "تلك", "التي", "الذي", "التي", "او", "و", "ان",
+    "هذا", "هذه", "ذلك", "تلك", "التي", "الذي", "او", "و", "ان",
     "كان", "يكون", "لا", "لم", "لن", "قد", "كل", "بعد", "قبل", "عند",
     "بين", "حتي", "اذا", "لو", "ايه", "ازاي", "عشان", "بالظبط", "فيها",
+    # Corpus-wide legal boilerplate words present in almost every chunk
+    "قانون", "القانون", "المصري", "المصريه", "مصر", "ماده", "الماده",
+    "رقم", "لسنه", "احكام", "بشان", "حكم",
 }
 QUERY_ARTICLE_RE = re.compile(r"(?:ال)?ماده\s*\(?\s*(\d+)\s*\)?")
 
@@ -56,7 +59,9 @@ def _hybrid_rerank(query: str, citations: List[Citation], top_k: int) -> List[Ci
         if q_articles and cit_art and any(a == cit_art.split()[0] for a in q_articles):
             article_bonus = 0.15
 
-        blended = min(1.0, round(0.75 * dense_score + 0.25 * overlap + article_bonus, 4))
+        # Calibrate compressed E5 cosine scores ([0.50, 1.0] -> [0.0, 1.0]) so weak matches drop below 0.65
+        calibrated_dense = max(0.0, (dense_score - 0.50) / 0.50) if dense_score > 0.50 else dense_score
+        blended = min(1.0, round(0.60 * calibrated_dense + 0.40 * overlap + article_bonus, 4))
         scored.append((blended, cit.model_copy(update={"score": blended})))
 
     scored.sort(key=lambda pair: pair[0], reverse=True)

@@ -118,10 +118,6 @@ def test_router_blocks_non_legal_queries_and_detects_dialects() -> None:
     )
     assert instapay_fraud.in_scope is True
     assert instapay_fraud.mode == "egyptian_colloquial"
-    expanded = router.expand_legal_query(
-        "حولت فلوس لحد على انستاباي عشان أشتري حاجة أونلاين وعمل لي بلوك، إزاي أتصرف؟"
-    )
-    assert "336" in expanded and "النصب" in expanded
 
     formal = router.route("ما هو التكييف القانوني للفصل التعسفي طبقاً للمادة 122 من قانون العمل؟")
     assert formal.in_scope is True

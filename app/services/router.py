@@ -1,4 +1,4 @@
-"""Pre-LLM scope guardrail and response mode detector (zero LLM/CPU cost)."""
+"""Lightweight pre-LLM scope guardrail and dialect router (no hardcoded legal lookup tables)."""
 
 from __future__ import annotations
 
@@ -22,116 +22,40 @@ OUT_OF_SCOPE_COLLOQUIAL = (
     "أو الإيجار أو أي قضية، اسألني وأنا معاك!"
 )
 
-# High-signal Egyptian & Arabic legal vocabulary (plus English legal terms)
-LEGAL_KEYWORDS = (
-    # Core legal concepts
-    "قانون", "قانوني", "قانونية", "دستور", "دستوري", "مادة", "مواد", "تشريع", "لائحة",
-    "عقد", "عقود", "بند", "بنود", "اتفاقية", "تعاقد", "تعاقدي", "فسخ", "بطلان", "التزام",
-    "شرط جزائي", "تعويض", "ضرر", "مسؤولية", "مسئولية", "تقادم", "كفالة", "تحكيم",
-    # Courts & procedures
-    "محكمة", "قضاء", "قاضي", "قضية", "قضايا", "دعوى", "دعاوى", "طعن", "نقض", "استئناف",
-    "حكم", "أحكام", "محامي", "محاماة", "نيابة", "تحقيق", "محضر", "بلاغ", "شكوى", "إنذار",
-    "توكيل", "شهر عقاري", "توثيق", "تنفيذ", "حجز", "إشكال", "اختصاص", "ميعاد", "مدد",
-    # Labor law
-    "قانون العمل", "عقد عمل", "عقد العمل", "علاقة العمل", "مكتب عمل", "محكمة عمالية",
-    "عامل", "موظف", "صاحب العمل", "فصل تعسفي", "فصل من الشغل", "استقالة", "مرتب", "أجر",
-    "تأمينات", "إجازة", "مكافأة", "نهاية الخدمة", "فترة اختبار", "اطردت", "فصلوني", "الشغل",
-    # Civil / Real estate / Commercial
-    "إيجار", "ايجار", "مستأجر", "مؤجر", "ملاك", "ملكية", "بيع", "شراء", "شقة", "عقار",
-    "تمليك", "تسجيل", "تعدي", "حيازة", "رهن", "شركة", "شركات", "تجاري", "سجل تجاري",
-    "ضرائب", "ضريبة", "شيك", "إيصال أمانة", "ايصال امانة", "كمبيالة", "مديونية", "دين",
-    "إفلاس", "غرامة", "مخالفة", "ترخيص", "سجل", "براءة اختراع", "ملكية فكرية",
-    # Criminal law & cybercrime / everyday Egyptian disputes
-    "جريمة", "جنحة", "جناية", "عقوبة", "حبس", "سجن", "سرقة", "اتسرق", "سرق", "نصب",
-    "اتنصب", "ضحك عليا", "تزوير", "سب", "قذف", "شتم", "شتمني", "سبني", "تهديد", "هددني",
-    "ابتزاز", "ابتزني", "تشهير", "جرائم إلكترونية", "مباحث الإنترنت", "مباحث الانترنت",
-    "تهكير", "اختراق", "تبديد", "خيانة أمانة", "دفاع شرعي", "تصالح", "ضرب", "ضربني",
-    "تحرش", "حادثة", "خبطني", "قسم الشرطة", "الشرطة", "النجدة", "مباحث",
-    # Online fraud, financial transfers & consumer rights (Egyptian colloquial)
-    "انستاباي", "إنستاباي", "instapay", "فودافون كاش", "محفظة إلكترونية", "تحويل بنكي",
-    "حولت فلوس", "حولتله", "بعتله فلوس", "فلوس", "أرجع فلوسي", "يرجع الفلوس", "بلوك",
-    "حماية المستهلك", "استرجاع", "مغشوش", "فاتورة", "ضمان", "حقي", "آخد حقي",
-    "أتصرف إزاي", "إزاي أتصرف", "ازاي اتصرف", "مرور", "رخصة", "تجنيد", "فيش",
-    # Personal status
-    "أحوال شخصية", "احوال شخصية", "زواج", "طلاق", "خلع", "نفقة", "حضانة", "رؤية",
-    "قائمة منقولات", "قايمة", "مؤخر", "ميراث", "مواريث", "ورث", "الورث", "وصية",
-    "نسب", "تمكين", "جوزي", "مراتي", "بيصرف", "طردني", "صاحب الشقة",
-    # English legal terms
-    "law", "legal", "statute", "constitution", "contract", "clause", "nda", "court",
-    "lawsuit", "arbitration", "compensation", "termination", "labor", "lease", "penalty",
-    "liability", "cassation", "egyptian law",
+# High-level legal override signals (so e.g. "مسؤولية الطبيب القانونية" is never rejected)
+LEGAL_OVERRIDE_RE = re.compile(
+    r"(قانون|دستور|محكمة|محامي|قضية|دعوى|عقد|تعويض|محضر|بلاغ|شرطة|نيابة|عقوبة|مادة|legal|law|court|contract)",
+    re.I,
 )
 
-# Clear non-legal intents (rejected unless legal keywords are also present)
+# Reject only clearly non-legal intents (cooking, sports, entertainment, coding, weather, jokes)
 NON_LEGAL_PATTERNS = re.compile(
     r"(?i)("
     r"طريقة عمل|وصفة|أكلة|طبخ|ملوخية|كشري|بيتزا|سعرات|"
-    r"ماتش|مباراة|كرة قدم|الأهلي|الزمالك|الدوري|هدف|"
+    r"ماتش|مباراة|كرة قدم|الأهلي|الزمالك|الدوري|"
     r"نكتة|احكيلي نكتة|قول نكتة|غنيلي|أغنية|فيلم|مسلسل|"
     r"الطقس|درجة الحرارة|الجو النهارده|"
     r"اكتب كود|برمجة|بايثون|جافاسكريبت|python|javascript|html|css|sql|"
-    r"علاج الصداع|دواء|وصفة طبية|روشتة|"
+    r"علاج الصداع|وصفة طبية|روشتة|"
     r"recipe|weather|football|write code|joke"
     r")"
 )
 
-# Egyptian colloquial markers
+# Egyptian colloquial markers for auto-selecting legal_irac vs egyptian_colloquial
 COLLOQUIAL_MARKERS = (
     "إيه", "ايه", "إزاي", "ازاي", "عايز", "عايزة", "محتاج", "محتاجة",
     "عشان", "علشان", "ينفع", "ممكن أعمل", "أعمل إيه", "اعمل ايه",
     "بالظبط", "بتاع", "بتاعي", "بتاعت", "دلوقتي", "كده", "كدا",
     "مش ", "معايا", "عندي", "فصلوني", "اطردت", "حقي", "مرتبي",
-    "شقتي", "جوزي", "مراتي", "قايمة", "القايمة", "لو سمحت", "يا ريت", "ياريت",
-    "إمتى", "امتى", "فين", "ليه",
+    "شقتي", "جوزي", "مراتي", "قايمة", "لو سمحت", "يا ريت", "ياريت",
+    "إمتى", "امتى", "فين", "ليه", "أتصرف", "اتصرف", "لحد",
 )
 
 FORMAL_MARKERS = (
     "ما هو", "ما هي", "ما حكم", "التكييف القانوني", "وفقاً", "وفقا",
     "طبقاً", "طبقا", "بمقتضى", "أحكام القانون", "الطعن بالنقض",
     "المسؤولية التقصيرية", "المسؤولية العقدية", "الآثار القانونية",
-    "الدفع بـ", "المادة", "القانون المدني", "قانون العمل", "قانون العقوبات",
-)
-
-COMPANY_DOC_HINTS = (
-    "مستند", "مذكرة", "ملف", "تقرير", "سياسة", "لائحة", "اتفاق", "طرف",
-    "التزامات", "حقوق", "شروط", "مخالفة", "مراجعة", "تلخيص", "ملخص",
-    "document", "memo", "policy", "agreement", "terms",
-)
-
-# Maps everyday Egyptian colloquial scenarios to formal Egyptian statutory terms for RAG retrieval
-COLLOQUIAL_LEGAL_EXPANSIONS = (
-    (
-        ("انستاباي", "إنستاباي", "instapay", "فودافون كاش", "محفظة إلكترونية", "حولت فلوس", "حولتله", "بعتله فلوس", "بلوك", "ضحك عليا", "اتنصب", "نصب عليا"),
-        "النصب والاحتيال والاستيلاء على نقود الغير المادة 336 قانون العقوبات جرائم الإنترنت",
-    ),
-    (
-        ("فصلوني", "اطردت", "فصل من الشغل", "فصل تعسفي", "مرتبي", "مستحقاتي"),
-        "الفصل التعسفي والتعويض المادة 122 قانون العمل المصري",
-    ),
-    (
-        ("خلع", "أخلع", "اخلع"),
-        "الخلع المادة 20 قانون تنظيم أوضاع وإجراءات التقاضي في الأحوال الشخصية 1 لسنة 2000",
-    ),
-    (
-        ("نفقة", "جوزي مش بيصرف", "بيصرف", "حضانة", "طلاق", "قايمة", "قائمة منقولات"),
-        "النفقة والحضانة والطلاق قانون الأحوال الشخصية 1 لسنة 2000",
-    ),
-    (
-        ("شتمني", "سبني", "تشهير", "هددني", "ابتزني", "ابتزاز"),
-        "السب والقذف والتهديد والابتزاز قانون العقوبات المصري",
-    ),
-    (
-        ("إيصال أمانة", "ايصال امانة", "تبديد", "خيانة أمانة"),
-        "خيانة الأمانة والتبديد المادة 341 قانون العقوبات المصري",
-    ),
-    (
-        ("اتسرق", "سرق", "سرقة"),
-        "جريمة السرقة قانون العقوبات المصري",
-    ),
-    (
-        ("معاش", "معاشات", "تأمينات"),
-        "قانون التأمينات الاجتماعية والمعاشات 148 لسنة 2019",
-    ),
+    "المادة", "القانون المدني", "قانون العمل", "قانون العقوبات",
 )
 
 
@@ -145,7 +69,7 @@ class RouteDecision:
 
 
 class QueryRouterService:
-    """Fast deterministic router keeping non-legal queries away from llama-server."""
+    """Fast pre-LLM router: blocks clear non-legal chatter and detects formal vs colloquial Arabic."""
 
     @staticmethod
     def detect_mode(query: str, requested_mode: ResponseMode = ResponseMode.AUTO) -> ResolvedMode:
@@ -165,34 +89,18 @@ class QueryRouterService:
 
     @staticmethod
     def is_legal_query(query: str, has_company_context: bool = False) -> bool:
-        """Determine whether the query falls within Egyptian legal / contractual scope."""
-        normalized = query.strip().lower()
+        """Allow all legitimate legal/dispute queries; block only clear non-legal chatter."""
+        normalized = query.strip()
         if len(normalized) < 3:
             return False
 
-        has_legal_signal = any(kw in normalized for kw in LEGAL_KEYWORDS)
-        if has_legal_signal:
+        if LEGAL_OVERRIDE_RE.search(normalized):
             return True
 
         if NON_LEGAL_PATTERNS.search(normalized):
             return False
 
-        if has_company_context and any(hint in normalized for hint in COMPANY_DOC_HINTS):
-            return True
-
-        return False
-
-    @staticmethod
-    def expand_legal_query(query: str) -> str:
-        """Enrich colloquial Egyptian queries with formal statutory terms for Qdrant retrieval."""
-        lower = query.strip().lower()
-        extras: list[str] = []
-        for triggers, expansion in COLLOQUIAL_LEGAL_EXPANSIONS:
-            if any(t in lower for t in triggers):
-                extras.append(expansion)
-        if not extras:
-            return query.strip()
-        return f"{query.strip()} — {' | '.join(extras)}"
+        return True
 
     def route(
         self,
@@ -200,7 +108,7 @@ class QueryRouterService:
         requested_mode: ResponseMode = ResponseMode.AUTO,
         has_company_context: bool = False,
     ) -> RouteDecision:
-        """Classify mode and enforce pre-LLM scope guardrail."""
+        """Classify mode and enforce lightweight pre-LLM non-legal guardrail."""
         mode = self.detect_mode(query, requested_mode=requested_mode)
         in_scope = self.is_legal_query(query, has_company_context=has_company_context)
         if not in_scope:
