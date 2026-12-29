@@ -31,7 +31,7 @@ FOLLOWUP_CUES_RE = re.compile(
 
 # Egyptian colloquial -> formal Egyptian statutory terminology (used ONLY for retrieval)
 COLLOQUIAL_LEGAL_EXPANSIONS: Sequence[Tuple[re.Pattern[str], str]] = (
-    (re.compile(r"فصلوني|اطردت|طردني|فصل تعسفي|فصل من الشغل"), "الفصل التعسفي تعويض إنهاء عقد العمل قانون العمل"),
+    (re.compile(r"فصلوني|اطردت|طردني|(?:ال)?فصل\s+(?:ال)?تعسفي|فصل\s+من\s+الشغل"), "الفصل التعسفي تعويض إنهاء عقد العمل بدون مبرر مشروع قانون العمل"),
     (re.compile(r"مرتبي|مرتب|أجري|القبض|مقبضتش"), "الأجر والمستحقات العمالية قانون العمل"),
     (re.compile(r"شيك|بدون رصيد|مرتد"), "جريمة إصدار شيك بدون رصيد قانون التجارة"),
     (re.compile(r"قايم[ةه]|منقولات|عفش"), "تبديد قائمة المنقولات الزوجية خيانة الأمانة مادة 341 عقوبات"),
