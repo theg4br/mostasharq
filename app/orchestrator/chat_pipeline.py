@@ -68,12 +68,14 @@ def build_structured_user_prompt(
         no_source_rule = (
             "تنبيه مهم: لم يتم العثور على سند قانوني مرفق. "
             "اذكر بوضوح أنه لا يوجد نص قانوني مرفق كافٍ في قاعدة البيانات الحالية "
-            "ولا تخترع أرقام مواد أو أحكام غير موجودة."
+            "ولا تخترع أرقام مواد أو وقائع أو قضايا وهمية."
         )
     else:
         no_source_rule = (
-            "التزم التزاماً تاماً بالسند القانوني المرفق فقط. لا تخترع أرقام مواد أو أحكام "
-            "غير واردة في السند، واستشهد برقم السند/المادة عند التطبيق."
+            "قواعد صارمة:\n"
+            "- التزم التزاماً تاماً بالسند القانوني المرفق فقط ولا تخترع أرقام مواد غير واردة فيه.\n"
+            "- ممنوع تماماً اختلاق وقائع أو قضايا أو أسماء شركات أو أشخاص غير مذكورة في سؤال المستخدم.\n"
+            "- إذا كان سؤال المستخدم عاماً (مثل الاستفسار عن قانون)، اشرح القانون مباشرة بدون اختلاق قصة أو قسم للوقائع."
         )
 
     if mode == "egyptian_colloquial":
@@ -167,10 +169,9 @@ class ChatPipeline:
                 yield ("done", {"finish_reason": "cache_hit"})
                 return
 
-        # 3. Hybrid Qdrant Retrieval (using colloquial->legal expanded search query)
-        search_query = self._router.expand_legal_query(request.query)
+        # 3. Hybrid Qdrant Retrieval (public top_k=3 + tenant-isolated private top_k=2)
         raw_citations, best_score = self._vector_store.search_all(
-            query=search_query,
+            query=request.query,
             company_id=request.company_id,
             public_top_k=self._settings.rag_public_top_k,
             private_top_k=self._settings.rag_private_top_k,
@@ -189,7 +190,7 @@ class ChatPipeline:
         used_web_search = False
         if request.allow_web_search and best_score < threshold:
             web_citations = await self._web_search.search(
-                search_query,
+                request.query,
                 max_results=self._settings.web_search_max_results,
             )
             if web_citations:

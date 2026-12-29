@@ -21,10 +21,11 @@ class WebSearchService:
 
     @staticmethod
     def _build_legal_query(query: str) -> str:
-        clean = query.strip()
+        # Strip any internal expansion delimiter before sending to web search
+        clean = query.split("—")[0].strip()
         if "مصر" in clean or "المصري" in clean or "egypt" in clean.lower():
             return clean
-        return f"{clean} القانون المصري"
+        return f"{clean} في القانون المصري"
 
     def _search_sync(self, query: str, max_results: int) -> List[Citation]:
         search_query = self._build_legal_query(query)
