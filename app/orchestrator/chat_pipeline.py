@@ -19,9 +19,9 @@ from app.services.web_search import WebSearchService
 
 logger = logging.getLogger(__name__)
 
-# Keep injected LLM context compact (~550-650 Arabic tokens) to cut CPU TTFT in half and prevent 3B drift
-MAX_CONTEXT_CHARS = 1900
-MAX_PER_CITATION_CHARS = 650
+# Allow richer grounded legal context (~700-800 Arabic tokens) including statutes + real court cases
+MAX_CONTEXT_CHARS = 2400
+MAX_PER_CITATION_CHARS = 750
 
 SSEEvent = Tuple[str, Dict[str, Any]]
 
@@ -75,9 +75,9 @@ def build_structured_user_prompt(
         )
 
     style_hint = (
-        "اشرح للمستخدم بالعامية المصرية البسيطة والطبيعية بشكل واضح ومباشر يناسب سؤاله، بدون الالتزام بقالب جامد."
+        "اشرح للمستخدم بالعامية المصرية البسيطة والطبيعية بشكل وافٍ ومفصّل وعملي (مع ذكر المواد والسوابق القضائية الواردة في السند إن وجدت)، وبأسلوب سلس زي المحادثة الطبيعية بدون قالب جامد."
         if mode == "egyptian_colloquial"
-        else "أجب باللغة العربية الفصحى الواضحة والسلسة بأسلوب طبيعي يناسب طبيعة السؤال (ملخص، شرح، أو تطبيق قانوني) بدون الالتزام بقالب جامد أو اختلاق وقائع."
+        else "أجب باللغة العربية الفصحى بعمق وتفصيل ووضوح (مع ذكر أرقام المواد، الشروط والاستثناءات، العقوبات أو الآثار، والاستشهاد بأحكام المحاكم المرفقة إن وجدت) وبأسلوب طبيعي وسلس يناسب السؤال بدون قالب جامد."
     )
 
     return (
@@ -130,8 +130,8 @@ class ChatPipeline:
             yield ("done", {"finish_reason": "out_of_scope"})
             return
 
-        # 2. Optional Redis Cache (STRICTLY public queries only — never cache company_id queries)
-        is_public_query = request.company_id is None
+        # 2. Optional Redis Cache (STRICTLY single-turn public queries only)
+        is_public_query = request.company_id is None and not request.history
         cache_key: Optional[str] = None
         if is_public_query and self._cache is not None and self._cache.enabled:
             cache_key = self._cache.build_key(
@@ -205,12 +205,18 @@ class ChatPipeline:
             mode=decision.mode,
         )
 
+        history_dicts = (
+            [{"role": m.role, "content": m.content} for m in request.history]
+            if request.history
+            else None
+        )
         collected_tokens: List[str] = []
         try:
             async for delta in self._llm.stream_chat(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 max_tokens=request.max_tokens,
+                history=history_dicts,
             ):
                 collected_tokens.append(delta)
                 yield ("token", {"delta": delta})

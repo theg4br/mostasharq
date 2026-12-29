@@ -31,12 +31,14 @@ class FakeLLMClient(LLMClientService):
         system_prompt: str,
         user_prompt: str,
         max_tokens: Optional[int] = None,
+        history: Optional[List[Dict[str, str]]] = None,
     ) -> AsyncIterator[str]:
         self.calls.append(
             {
                 "system_prompt": system_prompt,
                 "user_prompt": user_prompt,
                 "max_tokens": max_tokens,
+                "history": history,
             }
         )
         for token in self.tokens:
@@ -135,7 +137,7 @@ def test_llm_client_payload_uses_cpu_tuned_defaults() -> None:
     client = LLMClientService(settings=settings)
     payload = client.build_payload("sys", "usr")
     assert payload["model"] == "Qwen2.5-3B-Instruct.Q4_K_M.gguf"
-    assert payload["max_tokens"] == 768
+    assert payload["max_tokens"] == 1024
     assert payload["temperature"] == 0.25
     assert payload["top_p"] == 0.9
     assert payload["min_p"] == 0.05

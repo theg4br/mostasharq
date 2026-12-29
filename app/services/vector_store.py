@@ -290,7 +290,7 @@ class VectorStoreService:
         return citations
 
     def search_public(self, query: str, top_k: int = 3) -> List[Citation]:
-        """Search the public Egyptian law collection with hybrid Arabic lexical reranking."""
+        """Search public Egyptian law + surface relevant Court of Cassation / SCC precedents."""
         self.ensure_collections()
         query_vector = self._embedder.embed_query(query)
         candidate_limit = max(top_k * 4, 12)
@@ -301,7 +301,31 @@ class VectorStoreService:
             with_payload=True,
         )
         candidates = self._points_to_citations(response.points)
-        return _hybrid_rerank(query, candidates, top_k=top_k)
+        top_results = _hybrid_rerank(query, candidates, top_k=top_k)
+
+        # Also query real Egyptian court rulings (public_case) so precedents are cited when relevant
+        if not any(c.source_type == SourceType.PUBLIC_CASE for c in top_results):
+            case_filter = qmodels.Filter(
+                must=[
+                    qmodels.FieldCondition(
+                        key="source_type",
+                        match=qmodels.MatchValue(value=SourceType.PUBLIC_CASE.value),
+                    )
+                ]
+            )
+            case_resp = self._client.query_points(
+                collection_name=self._public_collection,
+                query=query_vector,
+                query_filter=case_filter,
+                limit=4,
+                with_payload=True,
+            )
+            case_candidates = self._points_to_citations(case_resp.points)
+            ranked_cases = _hybrid_rerank(query, case_candidates, top_k=1)
+            if ranked_cases and ranked_cases[0].score >= 0.65:
+                top_results.append(ranked_cases[0])
+
+        return top_results
 
     def search_private(
         self,

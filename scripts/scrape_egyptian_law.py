@@ -170,6 +170,96 @@ DEFAULT_SOURCES: List[Dict[str, Any]] = [
             "topic": "الطعن على المادة 151 من لائحة الأقباط الأرثوذكس لسنة 1938",
         },
     },
+    {
+        "slug": "cassation_labor_unfair_dismissal_75049",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/75049",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة العمالية",
+            "topic": "الفصل التعسفي للعامل بدون مبرر مشروع",
+        },
+    },
+    {
+        "slug": "cassation_labor_absence_66968",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/66968",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة العمالية",
+            "topic": "تأييد فصل عامل لتغيبه عن العمل وسقوط حقه في الدعوى",
+        },
+    },
+    {
+        "slug": "cassation_labor_end_of_service_67037",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/67037",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة العمالية",
+            "topic": "ضوابط استحقاق مكافأة نهاية الخدمة",
+        },
+    },
+    {
+        "slug": "cassation_civil_moral_damages_74354",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/74354",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة المدنية",
+            "topic": "الضرر الأدبي المستوجب للتعويض لصالح الشركات",
+        },
+    },
+    {
+        "slug": "cassation_civil_expropriation_67541",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/67541",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة المدنية",
+            "topic": "التعويض عن نزع ملكية أرض والصفة في الدعوى",
+        },
+    },
+    {
+        "slug": "cassation_civil_expropriation_67690",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/67690",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة المدنية",
+            "topic": "التعويض عن قرار نزع الملكية والإجراءات القانونية",
+        },
+    },
+    {
+        "slug": "cassation_criminal_execution_22616",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/22616",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الدائرة الجنائية",
+            "topic": "عدم جواز الطعن بالنقض في إشكال تنفيذ حكم جنائي",
+        },
+    },
+    {
+        "slug": "cassation_criminal_general_panel_14786",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/14786",
+        "metadata": {
+            "court_name": "محكمة النقض المصرية - الهيئة العامة للمواد الجنائية",
+            "topic": "توحيد المبادئ الجنائية وطلب النائب العام",
+        },
+    },
+    {
+        "slug": "scc_ruling_conflicting_judgments_23282",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/23282",
+        "metadata": {
+            "court_name": "المحكمة الدستورية العليا",
+            "topic": "الفصل في تناقض الأحكام القضائية",
+        },
+    },
+    {
+        "slug": "scc_ruling_execution_obstacle_70396",
+        "source_type": "public_case",
+        "url": "https://manshurat.org/node/70396",
+        "metadata": {
+            "court_name": "المحكمة الدستورية العليا",
+            "topic": "منازعة التنفيذ وأثر أحكام المحكمة الدستورية العليا",
+        },
+    },
 ]
 
 SAMPLE_SNAPSHOTS: List[Dict[str, Any]] = [

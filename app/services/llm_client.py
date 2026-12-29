@@ -30,16 +30,24 @@ class LLMClientService:
         system_prompt: str,
         user_prompt: str,
         max_tokens: Optional[int] = None,
+        history: Optional[List[Dict[str, str]]] = None,
     ) -> Dict[str, object]:
         """Build OpenAI-compatible payload tuned for Qwen2.5-3B-Instruct on CPU."""
         resolved_max_tokens = min(
             max_tokens or self._settings.llm_max_tokens,
-            1024,
+            2048,
         )
         messages: List[Dict[str, str]] = [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
         ]
+        if history:
+            # Keep last 4 turns trimmed to fit comfortably within -c 4096
+            for msg in history[-4:]:
+                content = str(msg.get("content") or "").strip()
+                role = str(msg.get("role") or "")
+                if role in ("user", "assistant") and content:
+                    messages.append({"role": role, "content": content[:600]})
+        messages.append({"role": "user", "content": user_prompt})
         return {
             "model": self._settings.llm_model_name,
             "messages": messages,
@@ -58,6 +66,7 @@ class LLMClientService:
         system_prompt: str,
         user_prompt: str,
         max_tokens: Optional[int] = None,
+        history: Optional[List[Dict[str, str]]] = None,
     ) -> AsyncIterator[str]:
         """Stream text tokens from llama-server /v1/chat/completions."""
         url = f"{self._base_url}/v1/chat/completions"
@@ -65,6 +74,7 @@ class LLMClientService:
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             max_tokens=max_tokens,
+            history=history,
         )
 
         if self._external_client is not None:

@@ -81,6 +81,7 @@ services:
       - "${API_HOST_PORT:-8000}:8000"
     volumes:
       - ./data:/app/data
+      - ./app/static:/app/app/static:ro
       - hf_cache:/app/.cache/huggingface
     depends_on:
       qdrant:
