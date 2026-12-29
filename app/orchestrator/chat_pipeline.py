@@ -167,20 +167,29 @@ class ChatPipeline:
                 yield ("done", {"finish_reason": "cache_hit"})
                 return
 
-        # 3. Hybrid Qdrant Retrieval (public top_k=3 + tenant-isolated private top_k=2)
-        citations, best_score = self._vector_store.search_all(
-            query=request.query,
+        # 3. Hybrid Qdrant Retrieval (using colloquial->legal expanded search query)
+        search_query = self._router.expand_legal_query(request.query)
+        raw_citations, best_score = self._vector_store.search_all(
+            query=search_query,
             company_id=request.company_id,
             public_top_k=self._settings.rag_public_top_k,
             private_top_k=self._settings.rag_private_top_k,
         )
 
+        # Strict relevance filtering: NEVER pollute the 3B model with irrelevant low-score public chunks
+        threshold = self._settings.rag_score_threshold
+        citations = [
+            c
+            for c in raw_citations
+            if c.source_type.value == "private_case" or c.score >= threshold
+        ]
+
         # 4. Privacy-Safe DuckDuckGo Fallback
         # Trigger ONLY when allow_web_search=True AND best Qdrant score < RAG_SCORE_THRESHOLD (0.65)
         used_web_search = False
-        if request.allow_web_search and best_score < self._settings.rag_score_threshold:
+        if request.allow_web_search and best_score < threshold:
             web_citations = await self._web_search.search(
-                request.query,
+                search_query,
                 max_results=self._settings.web_search_max_results,
             )
             if web_citations:

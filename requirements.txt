@@ -19,7 +19,7 @@ beautifulsoup4>=4.12.3
 lxml>=5.3.0
 
 # Free Web Search Fallback
-duckduckgo-search>=7.0.0
+ddgs>=9.0.0
 
 # Optional Caching
 redis>=5.2.0
