@@ -61,13 +61,14 @@ class Settings(BaseSettings):
     preload_embedding_model: bool = True
 
     # Retrieval, Grounding Harness & Fallback
+    enable_rag: bool = True
     rag_public_top_k: int = Field(default=3, ge=1, le=20)
     rag_private_top_k: int = Field(default=2, ge=1, le=20)
     rag_score_threshold: float = Field(default=0.90, ge=0.0, le=1.0)
     rag_high_confidence_threshold: float = Field(default=0.86, ge=0.0, le=1.0)
     rag_max_context_chars: int = Field(default=2800, ge=800, le=8000)
     strict_grounding_abstention: bool = True
-    web_search_max_results: int = Field(default=4, ge=1, le=10)
+    web_search_max_results: int = Field(default=6, ge=1, le=10)
 
     # Optional Redis Cache
     enable_redis_cache: bool = True

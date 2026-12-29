@@ -73,9 +73,8 @@ def build_structured_user_prompt(
         )
     else:
         grounding_rule = (
-            "اعتمد في إجابتك على السند الذي يجيب مباشرةً عن موضوع سؤال المستخدم فقط، "
-            "وتجاهل أي سند مرفق يتناول موضوعاً مختلفاً عن السؤال (حتى لو كان من نفس القانون). "
-            "التزم بأرقام المواد والأحكام الواردة حرفياً ولا تخترع وقائع أو أرقام مواد غير موجودة."
+            "قدّم ملخصاً شاملاً ومنظماً يشبه نظرة عامة واضحة (مقدمة سريعة، ثم تقسيم الحالات أو الأنواع في نقاط واضحة مع ذكر أرقام المواد والمدد والغرامات المذكورة حرفياً في المصادر). "
+            "اعتمد على المصادر التي تجيب مباشرةً عن سؤال المستخدم فقط، وتجاهل أي مصدر غير مرتبط، ولا تخترع أرقام مواد غير موجودة."
         )
 
     style_hint = (
@@ -196,22 +195,31 @@ class ChatPipeline:
         if parsed.needs_multidoc:
             public_top_k = max(public_top_k, 4)
 
-        raw_citations, best_score = self._vector_store.search_all(
-            query=retrieval_query,
-            company_id=request.company_id,
-            public_top_k=public_top_k,
-            private_top_k=self._settings.rag_private_top_k,
-        )
+        raw_citations: List[Citation] = []
+        best_score = 0.0
+        use_public_rag = self._settings.enable_rag or request.company_id is not None
+
+        if use_public_rag:
+            raw_citations, best_score = self._vector_store.search_all(
+                query=retrieval_query,
+                company_id=request.company_id,
+                public_top_k=public_top_k if self._settings.enable_rag else 0,
+                private_top_k=self._settings.rag_private_top_k,
+            )
 
         threshold = self._settings.rag_score_threshold
         min_qdrant_floor = min(threshold, 0.65)
 
-        # 4. Web Search Fallback for Public Queries (privacy-safe: disabled by default for company_id)
+        # 4. Web Search (Primary source when ENABLE_RAG=false, fallback otherwise; disabled for company_id)
         web_citations: List[Citation] = []
         used_web_search = False
-        if request.allow_web_search and best_score < threshold:
+        should_search_web = request.allow_web_search and (
+            (not self._settings.enable_rag and request.company_id is None)
+            or best_score < threshold
+        )
+        if should_search_web:
             web_citations = await self._web_search.search(
-                contextual_query,
+                f"{contextual_query} القانون المصري",
                 max_results=self._settings.web_search_max_results,
             )
             if web_citations:
