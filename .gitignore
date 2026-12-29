@@ -58,3 +58,4 @@ Desktop.ini
 *.swo
 
 AGENTS.md
+/app/static/index.html

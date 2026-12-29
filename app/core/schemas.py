@@ -34,10 +34,18 @@ class Citation(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
+class ChatMessage(BaseModel):
+    """A single prior conversation turn for multi-turn chat."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
 class ChatRequest(BaseModel):
     """Incoming legal query payload for POST /api/v1/chat."""
 
     query: str = Field(..., min_length=2, max_length=4000)
+    history: List[ChatMessage] = Field(default_factory=list, max_length=12)
     mode: ResponseMode = ResponseMode.AUTO
     company_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
     allow_web_search: Optional[bool] = Field(
@@ -48,7 +56,7 @@ class ChatRequest(BaseModel):
             "and True for public queries."
         ),
     )
-    max_tokens: Optional[int] = Field(default=None, ge=64, le=1024)
+    max_tokens: Optional[int] = Field(default=None, ge=64, le=2048)
 
     @model_validator(mode="after")
     def apply_privacy_defaults(self) -> "ChatRequest":

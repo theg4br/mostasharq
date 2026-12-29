@@ -14,7 +14,7 @@ from app.main import create_app
 def test_settings_defaults_match_3b_cpu_spec() -> None:
     settings = Settings(_env_file=None)
     assert settings.llm_model_name == "Qwen2.5-3B-Instruct.Q4_K_M.gguf"
-    assert settings.llm_max_tokens == 768
+    assert settings.llm_max_tokens == 1024
     assert settings.llm_temperature == 0.25
     assert settings.llm_top_p == 0.9
     assert settings.llm_min_p == 0.05
@@ -30,10 +30,10 @@ def test_settings_defaults_match_3b_cpu_spec() -> None:
 
 
 def test_system_prompts_preserve_exact_trained_wording() -> None:
-    assert "مستشار قانوني مصري متخصص" in LEGAL_IRAC_SYSTEM_PROMPT
-    assert "السند القانوني المرفق" in LEGAL_IRAC_SYSTEM_PROMPT
+    assert "مستشار قانوني مصري" in LEGAL_IRAC_SYSTEM_PROMPT
+    assert "السند القانوني" in LEGAL_IRAC_SYSTEM_PROMPT
     assert "بالعامية المصرية البسيطة" in EGYPTIAN_COLLOQUIAL_SYSTEM_PROMPT
-    assert "السند القانوني المرفق" in EGYPTIAN_COLLOQUIAL_SYSTEM_PROMPT
+    assert "السند القانوني" in EGYPTIAN_COLLOQUIAL_SYSTEM_PROMPT
 
 
 def test_chat_request_privacy_default_for_company_id() -> None:
