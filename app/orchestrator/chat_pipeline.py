@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import re
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from app.core.config import (
@@ -68,25 +69,27 @@ def build_structured_user_prompt(
 
     if not citations:
         grounding_rule = (
-            "تنبيه: لم يتم العثور على سند قانوني مرفق كافٍ. "
-            "وضّح ذلك بأمانة للمستخدم ولا تخترع أرقام مواد أو وقائع وهمية."
+            "أجب بوضوح وموضوعية دون اختلاق أرقام مواد أو أحكام غير موثقة. "
+            "إذا كان السؤال يحتاج نصاً قانونياً محدداً غير متوفر فاذكر ذلك بصراحة."
         )
     else:
         grounding_rule = (
-            "قدّم ملخصاً شاملاً ومنظماً يشبه نظرة عامة واضحة (مقدمة سريعة، ثم تقسيم الحالات أو الأنواع في نقاط واضحة مع ذكر أرقام المواد والمدد والغرامات المذكورة حرفياً في المصادر). "
-            "اعتمد على المصادر التي تجيب مباشرةً عن سؤال المستخدم فقط، وتجاهل أي مصدر غير مرتبط، ولا تخترع أرقام مواد غير موجودة."
+            "اعتمد على المصادر التي تجيب مباشرةً عن سؤال المستخدم فقط، وتجاهل أي مصدر غير مرتبط بالسؤال. "
+            "لا تخترع أرقام مواد غير موجودة."
         )
 
     style_hint = (
-        "اشرح للمستخدم بالعامية المصرية البسيطة والطبيعية بشكل وافٍ ومفصّل وعملي (مع ذكر المواد والسوابق القضائية الواردة في السند إن وجدت)، وبأسلوب سلس زي المحادثة الطبيعية بدون قالب جامد."
+        "أجب بأسلوب طبيعي ومرن بالعامية المصرية الواضحة والرصينة، من غير قالب ثابت أو مقدمات محفوظة؛ "
+        "لو السؤال قصير أو نقاشي خليك مباشر ووافي، ولو يحتاج تفصيل قانوني نظّم النقاط على قد الحاجة فقط."
         if mode == "egyptian_colloquial"
-        else "أجب باللغة العربية الفصحى بعمق وتفصيل ووضوح (مع ذكر أرقام المواد، الشروط والاستثناءات، العقوبات أو الآثار، والاستشهاد بأحكام المحاكم المرفقة إن وجدت) وبأسلوب طبيعي وسلس يناسب السؤال بدون قالب جامد."
+        else "أجب بلغة عربية فصحى رصينة ومرنة ومباشرة تناسب طبيعة السؤال دون قالب أو عناوين محفوظة (لا تبدأ بـ «مقدمة:» أو «وفقاً للسند القانوني المرفق» إلا عند الحاجة). "
+        "اجعل شكل الإجابة مرناً حسب السؤال: فقرة مركزة للأسئلة المباشرة، أو نقاط منظمة عند تعدد الحالات والشروط والعقوبات."
     )
 
     directive_block = f"\nتوجيه خاص بنوع السؤال: {intent_directive.strip()}" if intent_directive.strip() else ""
     return (
-        f"السند القانوني المرفق:\n{context_block}\n\n"
-        f"سؤال المستخدم:\n{query.strip()}\n\n"
+        (f"السند القانوني المرفق:\n{context_block}\n\n" if citations else "")
+        + f"سؤال المستخدم:\n{query.strip()}\n\n"
         f"{grounding_rule}\n"
         f"{style_hint}{directive_block}"
     )
@@ -211,11 +214,26 @@ class ChatPipeline:
         min_qdrant_floor = min(threshold, 0.65)
 
         # 4. Web Search (Primary source when ENABLE_RAG=false, fallback otherwise; disabled for company_id)
+        # Skip unnecessary web searches for meta/conversational messages that don't need legal citations
+        is_meta_chat = bool(
+            parsed.intent == "general_legal_qa"
+            and not parsed.detected_laws
+            and not parsed.article_numbers
+            and re.search(
+                r"(?:chatgpt|شات\s*جي\s*بي\s*تي|الفرق\s+بينك|مقارنة\s+بينك|انت\s+ازاي|أنت\s+إزاي|بتشتغل\s+إزاي|بتشتغل\s+ازاي|تمام\s+فهمت|فهمت\s+شكراً|فهمت\s+شكرا)",
+                parsed.normalized_query,
+                re.I,
+            )
+        )
         web_citations: List[Citation] = []
         used_web_search = False
-        should_search_web = request.allow_web_search and (
-            (not self._settings.enable_rag and request.company_id is None)
-            or best_score < threshold
+        should_search_web = (
+            request.allow_web_search
+            and not is_meta_chat
+            and (
+                (not self._settings.enable_rag and request.company_id is None)
+                or best_score < threshold
+            )
         )
         if should_search_web:
             web_citations = await self._web_search.search(
@@ -247,8 +265,8 @@ class ChatPipeline:
         yield ("metadata", meta.model_dump())
         yield ("citations", {"citations": serialized_citations})
 
-        # 5b. Zero-Evidence Safe Abstention (prevent 3B hallucination when no evidence exists)
-        if not citations and self._settings.strict_grounding_abstention:
+        # 5b. Zero-Evidence Safe Abstention (prevent hallucination for legal questions; allow meta chat)
+        if not citations and not is_meta_chat and self._settings.strict_grounding_abstention:
             yield ("token", {"delta": build_no_evidence_reply(decision.mode)})
             yield ("verification", {"grounded": True, "cited_articles": [], "verified_articles": [], "unverified_articles": [], "warning_note": None})
             yield ("done", {"finish_reason": "no_evidence"})
