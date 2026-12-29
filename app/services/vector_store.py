@@ -23,9 +23,11 @@ ARABIC_STOPWORDS = {
     "هذا", "هذه", "ذلك", "تلك", "التي", "الذي", "او", "و", "ان",
     "كان", "يكون", "لا", "لم", "لن", "قد", "كل", "بعد", "قبل", "عند",
     "بين", "حتي", "اذا", "لو", "ايه", "ازاي", "عشان", "بالظبط", "فيها",
+    # Conversational Egyptian/MSA filler words
+    "عايز", "عايزه", "عاوز", "اعرف", "قولي", "ممكن", "محتاج", "محتاجه", "اريد",
     # Corpus-wide legal boilerplate words present in almost every chunk
     "قانون", "القانون", "المصري", "المصريه", "مصر", "ماده", "الماده",
-    "رقم", "لسنه", "احكام", "بشان", "حكم",
+    "رقم", "لسنه", "احكام", "بشان", "حكم", "عقوبه", "عقوبات",
 }
 QUERY_ARTICLE_RE = re.compile(r"(?:ال)?ماده\s*\(?\s*(\d+)\s*\)?")
 
@@ -37,20 +39,28 @@ def _tokenize_arabic(text: str) -> Set[str]:
     for tok in raw_tokens:
         if tok in ARABIC_STOPWORDS:
             continue
-        # Strip leading Arabic definite article "ال" so "السرقه" matches "سرقه"
-        stem = tok[2:] if tok.startswith("ال") and len(tok) > 4 else tok
+        # Strip common Arabic clitic + definite article prefixes ("وال", "بال", "كال", "فال", "لل", "ال")
+        stem = tok
+        for prefix in ("وال", "بال", "كال", "فال", "لل", "ال"):
+            if stem.startswith(prefix) and len(stem) > len(prefix) + 2:
+                stem = stem[len(prefix) :]
+                break
+        # Normalize feminine taa-marbuta (normalized to "ه") so "مشدده" matches "مشدد" and "سرقه" matches "سرق"
+        if stem.endswith("ه") and len(stem) > 3:
+            stem = stem[:-1]
         if stem not in ARABIC_STOPWORDS:
             tokens.add(stem)
     return tokens
 
 
 def _hybrid_rerank(query: str, citations: List[Citation], top_k: int) -> List[Citation]:
-    """Rerank dense Qdrant candidates using fast Arabic lexical overlap and exact article match."""
+    """Rerank dense Qdrant candidates using Arabic lexical coverage, low-overlap penalty, and exact article match."""
     if len(citations) <= 1:
         return citations[:top_k]
 
+    core_query = query.split("—")[0].strip() or query
     q_tokens = _tokenize_arabic(query)
-    q_norm = normalize_for_dedup(query)
+    q_norm = normalize_for_dedup(core_query)
     q_articles = set(QUERY_ARTICLE_RE.findall(q_norm))
 
     scored: List[Tuple[float, Citation]] = []
@@ -67,9 +77,14 @@ def _hybrid_rerank(query: str, citations: List[Citation], top_k: int) -> List[Ci
         if q_articles and cit_art and any(a == cit_art.split()[0] for a in q_articles):
             article_bonus = 0.15
 
-        # Keep dense semantic similarity intact for colloquial->MSA matching; use lexical overlap as an additive boost
+        # Penalize candidates that miss almost all core query terms so unrelated high-dense hits don't win
+        low_overlap_penalty = -0.06 if (len(q_tokens) >= 2 and overlap < 0.15) else 0.0
+
         calibrated_dense = max(0.0, (dense_score - 0.35) / 0.65) if dense_score > 0.35 else dense_score
-        blended = min(1.0, round(calibrated_dense + 0.12 * overlap + article_bonus, 4))
+        blended = max(
+            0.0,
+            min(1.0, round(calibrated_dense + 0.22 * overlap + article_bonus + low_overlap_penalty, 4)),
+        )
         scored.append((blended, cit.model_copy(update={"score": blended})))
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
@@ -343,10 +358,12 @@ class VectorStoreService:
     def search_public(self, query: str, top_k: int = 3) -> List[Citation]:
         """Search public Egyptian law with exact article lookup + hybrid reranking + court precedents."""
         self.ensure_collections()
-        exact_articles = self._lookup_exact_articles(query, limit=max(top_k, 3))
+        # Only run exact-article scroll for articles explicitly cited by the user (before expansion suffix)
+        user_query_part = query.split("—")[0].strip() or query
+        exact_articles = self._lookup_exact_articles(user_query_part, limit=max(top_k, 3))
 
         query_vector = self._embedder.embed_query(query)
-        candidate_limit = max(top_k * 4, 12)
+        candidate_limit = max(top_k * 8, 24)
         response = self._client.query_points(
             collection_name=self._public_collection,
             query=query_vector,
